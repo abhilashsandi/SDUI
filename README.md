@@ -10,6 +10,7 @@ shared behaviour suite for adding further renderers.
 ## Architecture
 
 Start with the [technical overview](docs/tech-overview.md): tech stack, structure and endpoints.
+For a presentation, open `docs/slides/index.html` in a browser (arrow keys move, F is full screen).
 
 As-built diagrams ([notes and differences from the plan](docs/architecture/README.md)):
 

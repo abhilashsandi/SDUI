@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Server-driven UI: proof of concept</title>
+<style>
+/* The vertical split is the network: server on the dark side, client on the light side. */
+:root {
+  --server: #0e4a47;
+  --server-deep: #0a3836;
+  --server-text: #e4f1ee;
+  --server-soft: #a5cbc4;
+  --client: #f2f6f5;
+  --ink: #12302e;
+  --ink-soft: #4b6663;
+  --line: #c4d3d0;
+  --wire: #f4b62f;
+  --bad: #c23c1e;
+  --spring: linear(0, .009, .035 2.1%, .141 4.4%, .723 12.9%, .938 16.7%, 1.017, 1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%, 1.129 32.8%, 1.051 39.6%, 1.017 43.1%, .991, .977 51%, .974 53.8%, .975 57.1%, .997 69.8%, 1.003 76.9%, 1);
+  --ease: cubic-bezier(.65, 0, .2, 1);
+  font-size: min(1vw, 1.78vh);
+}
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; overflow: hidden; }
+body {
+  font-family: Bahnschrift, "DIN Alternate", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  font-size: 1.5rem; line-height: 1.4; color: var(--ink); background: var(--client);
+}
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: .2rem solid var(--wire); outline-offset: .2rem; }
+code, pre { font-family: "Cascadia Code", Consolas, Menlo, monospace; font-size: .84em; }
+
+#server { position: fixed; inset: 0 auto 0 0; width: 100%; background: var(--server);
+  transform-origin: left; transform: scaleX(var(--split, .5)); transition: transform .9s var(--ease); }
+#wire { position: fixed; top: 0; bottom: 0; left: 0; width: .35rem; margin-left: -.175rem; background: var(--wire);
+  transform: translateX(calc(var(--split, .5) * 100vw)); transition: transform .9s var(--ease); }
+
+.slide { position: fixed; inset: 0; display: flex; visibility: hidden; opacity: 0; transition: opacity .2s, visibility 0s .2s; }
+.slide.on { visibility: visible; opacity: 1; transition: opacity .45s .4s; }
+.s, .c { padding: 5rem 4.5rem 6rem; display: flex; flex-direction: column; min-width: 0; }
+.s { flex: 0 0 calc(var(--w) * 100%); color: var(--server-text); }
+.c { flex: 1; }
+h1 { font-size: 5rem; line-height: 1.04; letter-spacing: -.025em; font-weight: 600; text-wrap: balance; }
+h2 { font-size: 3.3rem; line-height: 1.1; letter-spacing: -.018em; font-weight: 600; text-wrap: balance; }
+p { max-width: 36em; text-wrap: pretty; }
+h1 + p, h2 + p { margin-top: 1.5rem; }
+.s p { color: var(--server-soft); }
+.c p { color: var(--ink-soft); }
+.small { font-size: 1.25rem; }
+
+/* Demo: JSON on the server side, the same JSON rendered on the client side */
+.controls { display: flex; flex-wrap: wrap; gap: .7rem; margin-top: 1.7rem; }
+.controls button { padding: .55rem 1.1rem; border: .12rem solid var(--server-soft); border-radius: .4rem; background: none; font-size: 1.3rem; }
+.controls button:hover { border-color: var(--wire); }
+.controls button[aria-pressed=true] { background: var(--wire); border-color: var(--wire); color: var(--ink); }
+#demo { position: fixed; inset: 0; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .25s, visibility 0s .25s; }
+#demo.on { opacity: 1; visibility: visible; transition: opacity .45s .35s; }
+#json { position: absolute; left: 4.5rem; bottom: 6rem; width: calc(50% - 9rem); padding: 1.2rem 1.4rem; background: var(--server-deep);
+  border-radius: .5rem; color: var(--server-text); font-size: 1.2rem; line-height: 1.62; overflow: hidden; }
+#json span { display: block; white-space: pre; overflow: hidden; text-overflow: ellipsis; margin: 0 -.6rem; padding: 0 .6rem; border-radius: .2rem; }
+#json .new { background: var(--wire); color: var(--ink); }
+#screenwrap { position: absolute; left: 50%; right: 0; top: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; padding-bottom: 2rem; }
+#screen { width: 31rem; height: 42rem; padding: 2.2rem 1.8rem; background: #fff; border: .12rem solid var(--ink); border-radius: 1.6rem;
+  display: flex; flex-direction: column; gap: 1rem; overflow: hidden; font-size: 1.3rem; }
+#caption { min-height: 3.6rem; width: 31rem; color: var(--ink-soft); font-size: 1.25rem; text-align: center; }
+.n { flex: none; }
+.n-display { font-size: 2.2rem; line-height: 1.15; font-weight: 600; }
+.n-header b { font-size: 1.65rem; font-weight: 600; display: block; line-height: 1.2; }
+.n-header span, .n-card span, .n-empty span { color: #59606e; }
+.n-card, .n-empty { border: 1px solid #d6d9e0; border-radius: .8rem; padding: 1.1rem; display: flex; flex-direction: column; gap: .3rem; }
+.n-card b, .n-empty b { font-weight: 600; font-size: 1.4rem; }
+.n-card .badge { color: #166534; font-weight: 700; font-size: 1.1rem; }
+.n-card u { color: #1d4ed8; margin-top: .2rem; }
+.n-btn { align-self: flex-start; border: 1px solid #1d4ed8; color: #1d4ed8; border-radius: .5rem; padding: .55rem 1.1rem; }
+.n-btn.primary { background: #1d4ed8; color: #fff; }
+
+/* Contract */
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 2.5rem; margin-top: 2.6rem; }
+h3 { font-size: 1.7rem; font-weight: 600; margin-bottom: .8rem; }
+.list { list-style: none; padding: 0; }
+.list li { padding: .42rem 0; border-top: .08rem solid var(--line); }
+.s .list li { border-color: #2d6763; }
+
+/* Request path: a real sequence, so it is numbered */
+#path { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.4rem 1.6rem; margin-top: 3rem; counter-reset: p; }
+#path li { counter-increment: p; padding: 1.1rem 1.2rem 1.3rem; min-height: 14.5rem; background: var(--server-deep); border-radius: .5rem; border-top: .3rem solid #2d6763; color: var(--server-soft); font-size: 1.5rem; }
+#path b { display: block; font-weight: 600; font-size: 1.8rem; color: var(--server-text); margin-bottom: .3rem; }
+#path b::before { content: counter(p) " "; color: var(--wire); }
+.on #path li { animation: lit .5s both; animation-delay: calc(.9s + var(--i) * .22s); }
+@keyframes lit { from { border-color: #2d6763; } 50% { background: #1c6661; } to { border-color: var(--wire); } }
+
+/* Race: model call against the deadline. 1s = 4.5% of the track, 0 to 22 s. */
+#race { margin-top: 2.5rem; position: relative; padding-top: 2.6rem; }
+.lane { display: grid; grid-template-columns: 13rem 1fr; align-items: center; margin: .9rem 0; font-size: 1.35rem; }
+.lane > span { position: relative; z-index: 1; justify-self: start; background: var(--client); padding-right: .4rem; }
+.track { height: 2.9rem; position: relative; }
+.bar { position: absolute; inset: 0 auto 0 0; width: calc(var(--t) / 22 * 100%); background: var(--ink-soft); border-radius: 0 .3rem .3rem 0; color: #fff; padding: .45rem .8rem; white-space: nowrap; transform-origin: left; }
+.bar.ok { background: var(--server); }
+.bar + span { position: absolute; left: calc(var(--t) / 22 * 100% + .8rem); top: .45rem; white-space: nowrap; }
+.on .bar { animation: grow calc(var(--t) * .14s) .8s linear both; }
+@keyframes grow { from { transform: scaleX(0); } }
+#deadline { position: absolute; top: 0; bottom: -.4rem; left: calc(13rem + (100% - 13rem) * 2.5 / 22); border-left: .25rem solid var(--bad); padding-left: .6rem; color: var(--bad); font-size: 1.3rem; line-height: 1.4; }
+
+/* Load chart. Full width = 1100 ms */
+#load { margin-top: 2rem; position: relative; padding-top: 2.8rem; }
+#load .lane { grid-template-columns: 15.5rem 1fr; margin: 1.1rem 0; }
+#load .bar { width: calc(var(--t) / 1250 * 100%); background: var(--bad); }
+#load .bar.ok { background: var(--server); }
+#load .bar + span { left: calc(var(--t) / 1250 * 100% + .8rem); }
+.on #load .bar { animation: grow .9s .8s var(--ease) both; }
+#goal { position: absolute; top: 0; bottom: 0; left: calc(15.5rem + (100% - 15.5rem) * 150 / 1250); border-left: .25rem dashed var(--ink); padding-left: .6rem; font-size: 1.3rem; }
+
+table { border-collapse: collapse; width: 100%; margin-top: 1.2rem; font-size: 1.4rem; }
+td { padding: .62rem 1rem .62rem 0; border-top: .08rem solid var(--line); vertical-align: top; }
+td:first-child { font-weight: 600; white-space: nowrap; width: 13rem; }
+tr:first-child td { border-top: 0; }
+pre.block { background: var(--server-deep); color: var(--server-text); padding: 1.3rem 1.5rem; border-radius: .5rem; font-size: 1.3rem; line-height: 1.6; overflow-x: auto; }
+.gap { margin-top: 2rem; }
+.mid { justify-content: center; }
+
+nav { position: fixed; right: 2rem; bottom: 1.5rem; display: flex; align-items: center; gap: .6rem; font-size: 1.2rem; z-index: 5; color: var(--ink); background: var(--client); border-radius: .5rem; padding: .3rem .5rem; }
+nav button { background: none; border: .1rem solid var(--ink-soft); border-radius: .4rem; padding: .35rem .9rem; }
+nav button:disabled { opacity: .35; cursor: default; }
+#count { min-width: 4.5rem; text-align: center; font-variant-numeric: tabular-nums; }
+
+/* Phones held upright: the server side stacks above the client side */
+@media (max-aspect-ratio: 1/1) {
+  :root { font-size: min(2.35vw, 1.5vh); }
+  #server { width: 100%; height: 100%; transform-origin: top; transform: scaleY(var(--vsplit, .5)); }
+  #wire { width: auto; height: .35rem; left: 0; right: 0; margin: -.175rem 0 0; transform: translateY(calc(var(--vsplit, .5) * 100vh)); }
+  .slide { flex-direction: column; }
+  .s { flex: 0 0 calc(var(--vw, var(--w)) * 100%); width: 100%; }
+  .s, .c { padding: 2.2rem 2.2rem 1.5rem; overflow-y: auto; }
+  .c { padding-bottom: 6rem; min-height: 0; }
+  h1 { font-size: 3.6rem; } h2 { font-size: 2.6rem; }
+  h1 + p, h2 + p { margin-top: .9rem; }
+  .controls { margin-top: 1rem; }
+  #path { grid-template-columns: 1fr 1fr; gap: .9rem; margin-top: 1.5rem; }
+  #path li { min-height: 0; font-size: 1.3rem; }
+  #path b { font-size: 1.5rem; }
+  #json { left: 2.2rem; right: 2.2rem; width: auto; bottom: calc(50% + 1.2rem); font-size: 1.05rem; line-height: 1.45; padding: .8rem 1.2rem; }
+  #screenwrap { left: 0; top: 50%; padding: 0 0 4.6rem; gap: .5rem; }
+  #screen { height: auto; max-height: calc(100% - 5rem); padding: 1.2rem; gap: .5rem; font-size: 1.05rem; border-radius: 1rem; width: 34rem; }
+  .n-card, .n-empty { padding: .6rem .9rem; gap: .1rem; }
+  .n-btn { padding: .3rem .9rem; }
+  #caption { min-height: 3rem; font-size: 1.15rem; width: 36rem; }
+  .two { gap: 1.5rem; margin-top: 1.4rem; }
+  .lane, #load .lane { grid-template-columns: 1fr; margin: .7rem 0; }
+  #deadline { left: calc(100% * 2.5 / 22); } #goal { left: calc(100% * 150 / 1250); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before { animation: none !important; transition: none !important; }
+  #path li { border-color: var(--wire); }
+}
+</style>
+</head>
+<body>
+<div id="server"></div><div id="wire"></div>
+
+<main>
+<section class="slide" data-split=".5" data-demo="intro" aria-label="Title">
+  <div class="s"><h1>The server sends the screen. The client draws it.</h1>
+  <p>A web-first proof of concept for server-driven UI. The spec on this side, shortened here, is the screen on the other side.</p></div>
+</section>
+
+<section class="slide" data-split=".5" data-demo="edit" aria-label="Change without a release">
+  <div class="s"><h2>Change a screen without shipping a client</h2>
+  <p>Copy and section order live in a content file or Redis. Variants roll out by percentage.</p>
+  <div class="controls"></div></div>
+</section>
+
+<section class="slide" data-split=".4" data-vsplit=".32" aria-label="The contract">
+  <div class="s mid"><h2>One contract, small on purpose</h2>
+  <p><code>sdui-schema</code> is the only definition of a screen. The server checks its output against it before sending.</p>
+  <p class="gap">There is no HTML, CSS or pixel value in it. A screen names a token such as <code>display</code> or <code>primary</code>, and each client decides what that looks like.</p></div>
+  <div class="c mid"><div class="two" style="margin-top:0">
+    <div><h3>9 components</h3><ul class="list"><li>Stack</li><li>Text</li><li>Image</li><li>Button</li><li>TextField</li><li>OfferCard</li><li>OfferCardV2</li><li>SectionHeader</li><li>EmptyState</li></ul></div>
+    <div><h3>8 actions</h3><ul class="list"><li>navigate</li><li>openUrl</li><li>callApi</li><li>track</li><li>toast</li><li>reload</li><li>dismiss</li><li>sequence</li></ul></div>
+  </div></div>
+</section>
+
+<section class="slide" data-split="1" aria-label="Request path">
+  <div class="s mid"><h2>What happens to <code>GET /v1/screens/home</code></h2>
+  <ol id="path">
+    <li><b>Identify</b>Request ID, log line, trace, security headers, CORS</li>
+    <li><b>Admit</b>Rate limit, then verify the sign-in token</li>
+    <li><b>Know the client</b><code>X-SDUI-Caps</code> says which components this build can draw</li>
+    <li><b>Pick a variant</b>The flag decides per user, and the same user gets the same one</li>
+    <li><b>Gather</b>Content, profile and offers load in parallel, 800 ms limit per section</li>
+    <li><b>Build and check</b>A template makes the screen, the schema validates it</li>
+    <li><b>Downgrade</b>Components the client lacks become their fallbacks</li>
+    <li><b>Answer</b>200 with an ETag, or 304 if nothing changed</li>
+  </ol></div>
+</section>
+
+<section class="slide" data-split=".5" data-demo="caps" aria-label="Older clients">
+  <div class="s"><h2>Older clients get what they can draw</h2>
+  <p>A new component can name a fallback. The server swaps it in when a build does not support the new one.</p>
+  <div class="controls"></div></div>
+</section>
+
+<section class="slide" data-split=".5" data-demo="fail" aria-label="Failures stay local">
+  <div class="s"><h2>A failing service costs one section</h2>
+  <p>Each backend call has its own timeout and circuit breaker. The rest of the screen still arrives.</p>
+  <div class="controls"></div></div>
+</section>
+
+<section class="slide" data-split=".36" data-vsplit=".4" aria-label="Screens arranged by a model">
+  <div class="s mid"><h2>A model can arrange the screen, within limits</h2>
+  <p>It picks from eight section types and writes short text. It cannot supply links, images, actions or components. The server adds those.</p>
+  <p class="gap">The template is ready before the model is asked, so a slow or invalid answer still gives a full screen.</p></div>
+  <div class="c mid"><h3>Two live Gemini answers against the deadline</h3>
+  <div id="race"><div id="deadline">2.5 s: serve the template</div>
+    <div class="lane"><span>Gemini, call 1</span><div class="track"><div class="bar" style="--t:10.5"></div><span style="--t:10.5">10.5 s</span></div></div>
+    <div class="lane"><span>Gemini, call 2</span><div class="track"><div class="bar" style="--t:20.4"></div><span style="--t:20.4">20.4 s</span></div></div>
+  </div>
+  <p class="gap">On the free tier both calls missed it, so the app serves the template. With <code>LLM_BACKGROUND_FILL</code> on, the late answer goes into the cache. In our test the second request got it in 16&nbsp;ms.</p></div>
+</section>
+
+<section class="slide" data-split=".5" aria-label="Repository structure">
+  <div class="s mid"><h2>Server side</h2>
+<pre class="block gap">apps/bff/
+  src/middleware   auth, caps, rate limit
+  src/routes       screens, generated, actions
+  src/templates    one builder per screen
+  src/loaders      backend data per section
+  src/adapters     memory or Redis
+  src/llm          Gemini or a mock
+  content/         copy, order, rollout
+packages/java-clients   from OpenAPI
+mocks/                  stand-in Java services</pre>
+  </div>
+  <div class="c mid"><h2>Client side</h2>
+<pre class="block gap">apps/web/
+  app/             Next.js pages, gallery
+  lib/             API, actions, offline copy
+packages/renderer-core  rules, no DOM
+packages/renderer-web   React components</pre>
+  <h3 class="gap">Shared by both</h3>
+<pre class="block">packages/sdui-schema    the contract</pre></div>
+</section>
+
+<section class="slide" data-split=".32" data-vsplit=".22" aria-label="Tech stack">
+  <div class="s mid"><h2>Tech stack</h2><p>TypeScript throughout. Every version is pinned once for the whole repository.</p></div>
+  <div class="c mid"><table>
+    <tr><td>Server</td><td>Node 26, Hono 4.13, Zod 4.6, undici, cockatiel</td></tr>
+    <tr><td>Web</td><td>Next.js 16.5, React 19.3, TanStack Query, IndexedDB</td></tr>
+    <tr><td>Shared state</td><td>Redis 8 through ioredis</td></tr>
+    <tr><td>Flags</td><td>OpenFeature</td></tr>
+    <tr><td>Model</td><td>Vercel AI SDK with Google Gemini, or a mock</td></tr>
+    <tr><td>Telemetry</td><td>OpenTelemetry, Prometheus metrics, pino logs</td></tr>
+    <tr><td>Monorepo</td><td>pnpm workspaces, Turborepo, TypeScript 5.9</td></tr>
+    <tr><td>Tests</td><td>Vitest, Playwright, k6</td></tr>
+    <tr><td>Containers</td><td>Docker Compose, HAProxy</td></tr>
+  </table></div>
+</section>
+
+<section class="slide" data-split=".36" data-vsplit=".36" aria-label="Load test">
+  <div class="s mid"><h2>The speed target is not met on a laptop</h2>
+  <p>The goal is 95% of requests under 150&nbsp;ms at 1,000 requests per second. Server CPU ran out first, with the load generator on the same machine.</p>
+  <p class="gap">Restarting every replica under load, at 400 and 600 requests per second, failed no requests.</p></div>
+  <div class="c mid"><h3>95th percentile response time</h3>
+  <div id="load"><div id="goal">150 ms goal</div>
+    <div class="lane"><span>400/s, 2 replicas</span><div class="track"><div class="bar ok" style="--t:133"></div><span style="--t:150">133 ms, passes</span></div></div>
+    <div class="lane"><span>1,000/s, 3 replicas</span><div class="track"><div class="bar" style="--t:393"></div><span style="--t:393">393 ms</span></div></div>
+    <div class="lane"><span>1,000/s, 2 replicas</span><div class="track"><div class="bar" style="--t:1083"></div><span style="--t:1083">1,083 ms</span></div></div>
+  </div>
+  <p class="gap small">The 2-replica run at 1,000/s also failed 1.9% of requests. The 400/s run lasted 30&nbsp;s, the others 120&nbsp;s. Intel i7-1165G7, 16 GB, backends at 80 ms.</p></div>
+</section>
+
+<section class="slide" data-split=".36" data-vsplit=".26" aria-label="What is left">
+  <div class="s mid"><h2>Before this is a product</h2><p>The proof of concept works end to end. These gaps are known.</p></div>
+  <div class="c mid"><table>
+    <tr><td>Capacity</td><td>Repeat the load test on more cores, with the load generator on its own machine</td></tr>
+    <tr><td>Overload</td><td>Refuse excess requests; today screens lose sections instead</td></tr>
+    <tr><td>Sign-in</td><td>Replace the test token issuer, and stop page scripts reading the token cookie</td></tr>
+    <tr><td>Metrics port</td><td>Keep it private; it has no password</td></tr>
+    <tr><td>Tracing</td><td>Pass trace context on to the Java services</td></tr>
+    <tr><td>Mobile</td><td>Build a renderer; the guide and its shared test suite exist, the app does not</td></tr>
+  </table></div>
+</section>
+
+<section class="slide" data-split=".5" aria-label="Run it">
+  <div class="s mid"><h1>Run it</h1>
+<pre class="block gap">npx -y pnpm@12.26.0 install
+npx -y pnpm@12.26.0 dev</pre>
+  <p class="gap">You need Node 26. No API key is needed, because the mock model is the default.</p></div>
+  <div class="c mid"><h3>Then open</h3><table>
+    <tr><td>Home</td><td><code>localhost:3000</code></td></tr>
+    <tr><td>Model screen</td><td><code>localhost:3000/generated</code></td></tr>
+    <tr><td>Gallery</td><td><code>localhost:3000/gallery</code></td></tr>
+  </table><p class="gap">Next, read <code>docs/tech-overview.md</code>. The decisions are in <code>docs/adr</code>.</p></div>
+</section>
+</main>
+
+<div id="demo"><pre id="json" aria-label="Screen spec, shortened"></pre>
+  <div id="screenwrap"><div id="screen"></div><div id="caption" aria-live="polite"></div></div></div>
+
+<nav aria-label="Slides"><button id="prev">Back</button><span id="count"></span><button id="next">Next</button></nav>
+
+<script>
+/* A toy version of the real pipeline: build() is the server, render() the client. */
+const CARDS = [
+  { id: 'coffee', title: 'Free coffee on Fridays', text: 'Collect one at any partner cafe.', badge: 'New' },
+  { id: 'books', title: '10% off books', text: 'On any order from the partner bookshop.' },
+];
+function build({ greeting = 'Welcome back, Asha', order = ['greeting', 'offers', 'profile'], variant = 'a', oldClient, offersDown, profileDown } = {}) {
+  const b = variant === 'b', all = ['offers-all', 'Button', { label: 'See all offers', emphasis: b ? 'primary' : 'secondary' }];
+  const cards = offersDown
+    ? [['offers-empty', 'EmptyState', { title: 'Offers are unavailable', message: 'Please try again shortly.' }]]
+    : CARDS.map((o) => ['card:' + o.id, oldClient ? 'OfferCard' : 'OfferCardV2',
+        { title: o.title, ...(o.badge && !oldClient && { badge: o.badge }), description: o.text }]);
+  const text = profileDown ? 'Welcome back' : greeting;
+  const parts = {
+    greeting: [b ? ['greeting', 'SectionHeader', { title: text, subtitle: 'Here is what is new for you' }]
+      : ['greeting', 'Text', { text, typography: 'display' }]],
+    offers: [['offers-header', 'SectionHeader', { title: 'Offers for you' }], ...(b ? [all, ...cards] : [...cards, all])],
+    profile: [['profile-button', 'Button', { label: 'Your profile' }]],
+  };
+  return order.flatMap((name) => parts[name]);
+}
+const DEMOS = {
+  intro: [{ caption: 'The home screen, drawn from that spec' }],
+  edit: [
+    { label: 'Start', caption: 'The screen as it is today' },
+    { label: 'Edit the greeting', in: { greeting: 'Good morning, Asha' }, caption: 'One string changed on the server' },
+    { label: 'Move a section', in: { order: ['greeting', 'profile', 'offers'] }, moved: 'profile-button', caption: 'The profile section now comes before the offers' },
+    { label: 'Switch to variant B', in: { variant: 'b' }, caption: 'A subtitle, and a prominent button above the cards' },
+  ],
+  caps: [
+    { label: 'Current client', caption: 'OfferCardV2 can show a badge' },
+    { label: 'Older client', in: { oldClient: true }, caption: 'OfferCard, without the badge. Nothing breaks.' },
+  ],
+  fail: [
+    { label: 'All healthy', caption: 'Both services answered' },
+    { label: 'Offers down', in: { offersDown: true }, caption: 'The offers section explains itself; the greeting is untouched' },
+    { label: 'Profile down', in: { profileDown: true }, caption: 'The name is missing; the offers are untouched' },
+  ],
+};
+
+const $ = (s, r = document) => r.querySelector(s);
+const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls || '', textContent: text || '' });
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+const VIEWS = {
+  Text: (p) => el('div', 'n n-display', p.text),
+  SectionHeader: (p) => { const d = el('div', 'n n-header'); d.append(el('b', '', p.title)); if (p.subtitle) d.append(el('span', '', p.subtitle)); return d; },
+  Button: (p) => el('div', 'n n-btn ' + (p.emphasis || ''), p.label),
+  EmptyState: (p) => { const d = el('div', 'n n-empty'); d.append(el('b', '', p.title), el('span', '', p.message)); return d; },
+  OfferCard: (p) => { const d = el('div', 'n n-card'); if (p.badge) d.append(el('div', 'badge', p.badge)); d.append(el('b', '', p.title), el('span', '', p.description), el('u', '', 'View offer')); return d; },
+};
+VIEWS.OfferCardV2 = VIEWS.OfferCard;
+
+const lineOf = ([id, type, props]) => `"${id}": ${type} ${JSON.stringify(props).replace(/"(\w+)":/g, ' $1: ').replace(/}$/, ' }')}`;
+const BASE = build().map(lineOf);
+function render(nodes, animate, moved) {
+  const screen = $('#screen'), before = new Map();
+  for (const n of screen.children) before.set(n.dataset.id, { box: n.getBoundingClientRect(), html: n.outerHTML });
+  screen.replaceChildren(...nodes.map(([id, type, props]) => { const n = VIEWS[type](props); n.dataset.id = id; return n; }));
+  // Mark what differs from the unchanged screen.
+  $('#json').replaceChildren(...nodes.map((node) => {
+    const line = lineOf(node);
+    return el('span', node[0] === moved || !BASE.includes(line) ? 'new' : '', line);
+  }));
+  if (!animate || still.matches) return;
+  // Layout animation: each node travels from where it was to where it is now.
+  for (const n of screen.children) {
+    const old = before.get(n.dataset.id), box = n.getBoundingClientRect();
+    if (!old) n.animate([{ opacity: 0, transform: 'scale(.9)' }, { opacity: 1, transform: 'none' }], { duration: 350, easing: 'ease-out' });
+    else if (Math.abs(old.box.top - box.top) > 1)
+      n.animate([{ transform: `translateY(${old.box.top - box.top}px)` }, { transform: 'none' }], { duration: 900, easing: CSS.supports('transition-timing-function', 'linear(0, 1)') ? getComputedStyle(document.documentElement).getPropertyValue('--spring') : 'ease-out' });
+    else if (old.html !== n.outerHTML)
+      n.animate([{ opacity: .2 }, { opacity: 1 }], { duration: 450 });
+  }
+}
+
+const slides = [...document.querySelectorAll('.slide')];
+let at = 0, state = 0;
+slides.forEach((slide, i) => {
+  const d = slide.dataset;
+  slide.style.setProperty('--w', d.split);
+  slide.style.setProperty('--vw', d.vsplit || d.split);
+  (DEMOS[d.demo] || []).forEach((s, j) => {
+    if (!s.label) return;
+    const b = el('button', '', s.label);
+    b.onclick = () => show(i, j);
+    $('.controls', slide).append(b);
+  });
+});
+document.querySelectorAll('#path li').forEach((li, i) => li.style.setProperty('--i', i));
+const statesOf = (i) => (DEMOS[slides[i].dataset.demo] || [0]).length;
+
+function show(i, j = 0) {
+  const same = i === at && slides[i].classList.contains('on');
+  at = i; state = j;
+  const slide = slides[i], { split, vsplit, demo } = slide.dataset, root = document.documentElement.style;
+  root.setProperty('--split', split); root.setProperty('--vsplit', vsplit || split);
+  slides.forEach((s, k) => s.classList.toggle('on', k === i));
+  $('#demo').classList.toggle('on', !!demo);
+  if (demo) {
+    const s = DEMOS[demo][j];
+    render(build(s.in), same, s.moved);
+    $('#caption').textContent = s.caption;
+    slide.querySelectorAll('.controls button').forEach((b, k) => b.setAttribute('aria-pressed', k === j));
+  }
+  $('#count').textContent = `${i + 1} of ${slides.length}`;
+  $('#prev').disabled = i === 0 && j === 0;
+  $('#next').disabled = i === slides.length - 1 && j === statesOf(i) - 1;
+  try { history.replaceState(null, '', '#' + (i + 1)); } catch { /* sandboxed frame */ }
+}
+function next() { if (state < statesOf(at) - 1) show(at, state + 1); else if (at < slides.length - 1) show(at + 1); }
+function prev() { if (state > 0) show(at, state - 1); else if (at > 0) show(at - 1, statesOf(at - 1) - 1); }
+$('#next').onclick = next; $('#prev').onclick = prev;
+addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === ' ' && e.target.closest?.('button')) return;
+  if (['ArrowRight', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); next(); }
+  else if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); prev(); }
+  else if (e.key === 'Home') show(0);
+  else if (e.key === 'End') show(slides.length - 1);
+  else if (e.key === 'f') document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
+});
+let x0 = null;
+addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; }, { passive: true });
+addEventListener('touchend', (e) => { const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 60) (dx < 0 ? next : prev)(); });
+const fromHash = () => Math.min(Math.max((parseInt(location.hash.slice(1), 10) || 1) - 1, 0), slides.length - 1);
+addEventListener('hashchange', () => show(fromHash()));
+show(fromHash());
+</script>
+</body>
+</html>

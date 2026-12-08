@@ -1,5 +1,7 @@
 # Technical overview: tech stack and structure
 
+There is also a [slide deck](slides/index.html): download it or open it from a checkout in any browser.
+
 A proof of concept for **server-driven UI**, web first. A backend-for-frontend (BFF) sends each
 screen as JSON, and the client draws it with a fixed set of components. Copy, section order and
 variants change on the server without a client release.
@@ -47,7 +49,7 @@ Exact versions are pinned once, in the `catalog` of `pnpm-workspace.yaml`.
 | Load testing | k6 | 2.4.0 |
 | Containers | Docker Compose, HAProxy | HAProxy 3.2.28 |
 | Diagrams | Mermaid CLI, with a generated draw.io file | 12.2.0 |
-| CI | GitHub Actions (not yet run) | |
+| CI | GitHub Actions | |
 
 ## Repository structure
 
