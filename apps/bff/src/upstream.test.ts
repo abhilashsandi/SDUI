@@ -12,6 +12,10 @@ const server = createServer((request, response) => {
     const delay = request.url?.includes('offers') ? 500 : 0;
     setTimeout(() => {
       response.setHeader('content-type', 'application/json');
+      if (request.url?.includes('missing')) {
+        response.statusCode = 404;
+        return void response.end('{"error":"not_found"}');
+      }
       response.end(JSON.stringify({ method: request.method, body }));
     }, delay);
   });
@@ -42,6 +46,12 @@ describe('pooled upstream client', () => {
     expect(first.data).toEqual({ method: 'PATCH', body: '{"displayName":"A"}' });
     // Six requests; a socket may still be busy when the next one starts, hence not always one.
     expect(sockets.size).toBeLessThanOrEqual(2);
+  });
+
+  it('passes on an error status and its JSON body', async () => {
+    const params = { path: { userId: 'missing' } };
+    const { response, error } = await upstream(10_000).profile.GET('/profiles/{userId}', { params });
+    expect([response.status, error]).toEqual([404, { error: 'not_found' }]);
   });
 
   it('gives up after the timeout', async () => {

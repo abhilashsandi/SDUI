@@ -32,6 +32,18 @@ const Env = z
       .string()
       .min(1)
       .default(() => fileURLToPath(new URL('../caps', import.meta.url))),
+    // Shared state (ADR 022): memory is per process, redis makes replicas agree.
+    STATE_STORE: z.enum(['memory', 'redis']).default('memory'),
+    REDIS_URL: optional(z.url({ protocol: /^rediss?$/, error: 'must be a redis:// URL' })),
+    REDIS_PREFIX: z.string().min(1).default('sdui:'),
+    REDIS_TIMEOUT_MS: z.coerce.number().int().min(1).max(5000).default(250),
+    FLAGS_CACHE_TTL_MS: z.coerce.number().int().min(0).max(60_000).default(1000),
+    // Longer than the load balancer keeps an idle connection, so this side never closes first.
+    KEEP_ALIVE_TIMEOUT_MS: z.coerce.number().int().min(1000).max(300_000).default(65_000),
+    SHUTDOWN_DRAIN_MS: z.coerce.number().int().min(0).max(60_000).optional(),
+    SHUTDOWN_TIMEOUT_MS: z.coerce.number().int().min(1).max(120_000).default(15_000),
+    // Per upstream origin.
+    UPSTREAM_CONNECTIONS: z.coerce.number().int().min(1).max(10_000).default(256),
     OFFERS_URL: HttpUrl.default('http://localhost:4010'),
     PROFILE_URL: HttpUrl.default('http://localhost:4010'),
     UPSTREAM_TIMEOUT_MS: z.coerce.number().int().min(1).max(30_000).default(1000),
@@ -86,8 +98,29 @@ const Env = z
       });
       return z.NEVER;
     }
+    if (env.STATE_STORE === 'redis' && env.REDIS_URL === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['REDIS_URL'],
+        message: 'required when STATE_STORE is redis',
+      });
+      return z.NEVER;
+    }
+    // No load balancer to wait for in development, so restarts stay quick.
+    const drainMs = env.SHUTDOWN_DRAIN_MS ?? (development ? 0 : 3000);
+    if (drainMs >= env.SHUTDOWN_TIMEOUT_MS) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['SHUTDOWN_DRAIN_MS'],
+        message: 'must be less than SHUTDOWN_TIMEOUT_MS',
+      });
+      return z.NEVER;
+    }
     return {
       ...env,
+      // Only read with STATE_STORE=redis, which requires it.
+      REDIS_URL: env.REDIS_URL ?? '',
+      SHUTDOWN_DRAIN_MS: drainMs,
       JWT_SECRET: secret,
       // Off outside development unless asked for.
       ENABLE_DEV_TOKEN: env.ENABLE_DEV_TOKEN ? env.ENABLE_DEV_TOKEN === 'true' : development,

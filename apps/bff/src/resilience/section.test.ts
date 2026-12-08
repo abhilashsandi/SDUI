@@ -1,5 +1,5 @@
 import { Screen } from '@sdui/schema';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setup } from '../test-app.fixtures.js';
 
 type Context = ReturnType<typeof setup>;
@@ -19,9 +19,12 @@ const noOffers = { greeting: 'Welcome back, Asha', offers: 'degraded' };
 const noProfile = { greeting: 'Welcome back', offers: 'shown' };
 const offerCalls = (context: Context) =>
   context.java.calls.filter((call) => call.path === '/offers').length;
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 describe('section resilience (CAP-7)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it.each([
     ['?fail=offers', noOffers],
     ['?fail=profile', noProfile],
@@ -38,7 +41,10 @@ describe('section resilience (CAP-7)', () => {
   });
 
   it('opens the breaker after repeated failures, then recovers', async () => {
-    const context = setup();
+    // The breaker reads the clock to decide when to retry. Only the clock is faked, so time passes
+    // when the test says so, however slow the machine is.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const context = setup({ resilience: { timeoutMs: 5000, failureThreshold: 3, resetMs: 100 } });
     context.java.down.add('offers');
     for (let i = 0; i < 3; i += 1) expect(await home(context)).toEqual(noOffers);
     expect(context.lines.some((line) => line.msg === 'circuit opened')).toBe(true);
@@ -48,7 +54,7 @@ describe('section resilience (CAP-7)', () => {
     expect(await home(context)).toEqual(noOffers);
     expect(offerCalls(context)).toBe(3);
 
-    await wait(150);
+    vi.setSystemTime(Date.now() + 150);
     expect(await home(context)).toEqual(healthy);
     expect(context.lines.some((line) => line.msg === 'circuit closed')).toBe(true);
   });

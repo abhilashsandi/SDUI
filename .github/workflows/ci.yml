@@ -19,6 +19,16 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      redis:
+        image: redis:8-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      # Runs the Redis half of the adapter contract and the two-replica tests.
+      REDIS_TEST_URL: redis://localhost:6379
     steps:
       - uses: actions/checkout@v7
       # Reads the pnpm version from `packageManager` in package.json.
@@ -49,3 +59,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: docker compose -f infra/docker-compose.yml build
+      # The load-balanced stack starts and answers through HAProxy. The load test itself is not run
+      # in CI: shared runners give no comparable timings.
+      - run: docker compose -f infra/docker-compose.lb.yml up --build -d --wait
+      - run: curl --fail --silent http://127.0.0.1:4080/readyz
+      - if: failure()
+        run: docker compose -f infra/docker-compose.lb.yml logs
+      - if: always()
+        run: docker compose -f infra/docker-compose.lb.yml down

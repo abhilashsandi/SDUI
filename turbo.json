@@ -15,7 +15,8 @@
       "dependsOn": ["^build"]
     },
     "test": {
-      "dependsOn": ["^build"]
+      "dependsOn": ["^build"],
+      "env": ["REDIS_TEST_URL"]
     },
     "generate": {
       "cache": false
@@ -33,6 +34,18 @@
         "LOG_LEVEL",
         "NODE_ENV",
         "MOCKS_PORT",
+        "MOCKS_LATENCY_MS",
+        "STATE_STORE",
+        "REDIS_URL",
+        "REDIS_PREFIX",
+        "REDIS_TIMEOUT_MS",
+        "FLAGS_CACHE_TTL_MS",
+        "KEEP_ALIVE_TIMEOUT_MS",
+        "SHUTDOWN_DRAIN_MS",
+        "SHUTDOWN_TIMEOUT_MS",
+        "UPSTREAM_CONNECTIONS",
+        "LLM_BACKGROUND_FILL",
+        "LLM_BACKGROUND_TIMEOUT_MS",
         "BFF_URL",
         "BFF_PUBLIC_URL",
         "KV_FILE",

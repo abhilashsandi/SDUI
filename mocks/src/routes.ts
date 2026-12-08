@@ -25,13 +25,20 @@ export const offersRoutes = new Hono()
     return c.json({ offerId, userId, status: 'claimed' } satisfies Claim);
   });
 
+/** The load test signs in as many users; each has a profile, so it takes the same path as user-1. */
+const loadUser = (userId: string): Profile | undefined =>
+  /^load-user-[0-9]{1,6}$/.test(userId)
+    ? { userId, displayName: 'Load', tier: 'standard' }
+    : undefined;
+
 /** Updates live as long as the app does. Each app starts from the seed data. */
 export function createProfileRoutes() {
   const stored = new Map<string, Profile>(profiles.map((item) => [item.userId, { ...item }]));
 
   return new Hono()
     .get('/profiles/:userId', (c) => {
-      const profile = stored.get(c.req.param('userId'));
+      const userId = c.req.param('userId');
+      const profile = stored.get(userId) ?? loadUser(userId);
       return profile ? c.json(profile) : notFound(c);
     })
     .patch('/profiles/:userId', async (c) => {

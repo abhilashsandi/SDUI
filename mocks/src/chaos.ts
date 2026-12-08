@@ -16,11 +16,14 @@ async function sleep(ms: number): Promise<void> {
   }
 }
 
-/** `?lat=<ms>` delays the response and `?fail=1` fails it. */
-export const chaos: MiddlewareHandler = async (c, next) => {
-  const latency = parseLatency(c.req.query('lat'));
-  if (latency === null) return c.json({ error: 'invalid_lat' }, 400);
-  await sleep(latency);
-  if (c.req.query('fail') === '1') return c.json({ error: 'injected_failure' }, 503);
-  await next();
-};
+/** `?lat=<ms>` delays the response and `?fail=1` fails it. Without `lat`, `defaultMs` applies. */
+export const chaos =
+  (defaultMs = 0): MiddlewareHandler =>
+  async (c, next) => {
+    const raw = c.req.query('lat');
+    const latency = raw === undefined ? defaultMs : parseLatency(raw);
+    if (latency === null) return c.json({ error: 'invalid_lat' }, 400);
+    await sleep(latency);
+    if (c.req.query('fail') === '1') return c.json({ error: 'injected_failure' }, 503);
+    await next();
+  };

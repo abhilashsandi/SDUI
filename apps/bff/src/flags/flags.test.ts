@@ -39,23 +39,26 @@ describe('home variant from the flag file', () => {
       });
       return Screen.parse(await response.json()).rev;
     };
-    const revs = () => Promise.all(users.slice(0, 60).map(rev));
-    return { ...context, rev, revs };
+    // Chosen by their bucket, so who moves is known in advance and a few requests prove the flip.
+    const moved = users.filter((user) => bucket('home.variant', user) < 50).slice(0, 4);
+    const stayed = users.filter((user) => bucket('home.variant', user) >= 50).slice(0, 4);
+    const revs = () => Promise.all([...moved, ...stayed].map(rev));
+    const all = (variant: string, count: number) => Array.from({ length: count }, () => variant);
+    const split = [...all('home-2-b', moved.length), ...all('home-2', stayed.length)];
+    return { ...context, rev, revs, split, none: all('home-2', 8) };
   }
 
-  // Hundreds of requests: under a full parallel test run it can need more than the 5 s default.
   it('flips to 50% and back on the next request, with no restart', async () => {
-    const { writeFlags, revs } = rollout();
-    expect(new Set(await revs())).toEqual(new Set(['home-2']));
+    const { writeFlags, revs, split, none } = rollout();
+    expect(await revs()).toEqual(none);
 
     writeFlags({ 'home.variant': half });
-    const split = await revs();
-    expect(new Set(split)).toEqual(new Set(['home-2', 'home-2-b']));
+    expect(await revs()).toEqual(split);
     expect(await revs()).toEqual(split);
 
     writeFlags({ 'home.variant': { default: 'a', rollout: { b: 0 } } });
-    expect(new Set(await revs())).toEqual(new Set(['home-2']));
-  }, 20_000);
+    expect(await revs()).toEqual(none);
+  });
 
   it.each<[string, unknown]>([
     ['broken JSON', '{'],

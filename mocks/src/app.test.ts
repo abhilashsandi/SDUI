@@ -22,6 +22,21 @@ describe('failure and latency injection', () => {
     expect(performance.now() - start).toBeGreaterThanOrEqual(200);
   });
 
+  it('adds the configured latency to every call, unless ?lat= says otherwise', async () => {
+    const slow = createApp({ latencyMs: 80 });
+    let start = performance.now();
+    await slow.request('/offers');
+    expect(performance.now() - start).toBeGreaterThanOrEqual(80);
+    start = performance.now();
+    await slow.request('/offers?lat=200');
+    expect(performance.now() - start).toBeGreaterThanOrEqual(200);
+  });
+
+  it('has a profile for every load-test user, and for nobody else unknown', async () => {
+    expect((await app.request('/profiles/load-user-4999')).status).toBe(200);
+    expect((await app.request('/profiles/nobody')).status).toBe(404);
+  });
+
   it.each(['abc', '-1', '1.5', '', '1e3'])('returns 400 for lat="%s"', async (lat) => {
     expect((await app.request(`/offers?lat=${lat}`)).status).toBe(400);
   });

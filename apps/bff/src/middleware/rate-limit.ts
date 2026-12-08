@@ -2,21 +2,17 @@ import { getConnInfo } from '@hono/node-server/conninfo';
 import type { Context } from 'hono';
 import { createMiddleware } from 'hono/factory';
 import type { RateLimiter } from '../adapters/rate-limiter.js';
-import { verifyToken, type JwtConfig } from '../auth/jwt.js';
+import type { JwtConfig } from '../auth/jwt.js';
+import { identify } from './identity.js';
 
 const PROBES = new Set(['/healthz', '/readyz']);
-
-export function bearerToken(c: Context): string | undefined {
-  return /^Bearer ([^\s]+)$/i.exec(c.req.header('authorization') ?? '')?.[1];
-}
 
 /**
  * The user of a genuine token, so users behind one SSR server are limited separately. Anything
  * else counts against the client address: a made-up token must not get a fresh bucket.
  */
 export async function rateLimitKey(c: Context, jwt: JwtConfig): Promise<string> {
-  const token = bearerToken(c);
-  const userId = token ? (await verifyToken(jwt, token))?.userId : undefined;
+  const userId = (await identify(c, jwt))?.userId;
   if (userId) return `user:${userId}`;
   try {
     return `address:${getConnInfo(c).remote.address ?? 'unknown'}`;

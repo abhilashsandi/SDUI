@@ -8,7 +8,7 @@ import {
 } from '@openfeature/server-sdk';
 import { z } from 'zod';
 
-const Flag = z
+export const Flag = z
   .strictObject({
     default: z.string().min(1),
     /** Percentage of users per variant; everyone else gets `default`. */
@@ -19,7 +19,7 @@ const Flag = z
     'rollout adds up to more than 100',
   );
 
-const FlagFile = z.record(z.string(), Flag);
+export const FlagFile = z.record(z.string(), Flag);
 
 export type Flag = z.infer<typeof Flag>;
 
@@ -41,7 +41,7 @@ export function pickVariant(flag: Flag, flagKey: string, userId: string | undefi
   return flag.default;
 }
 
-const stringsOnly = async (): Promise<never> => {
+export const stringsOnly = async (): Promise<never> => {
   throw new TypeMismatchError('only string variants are supported');
 };
 

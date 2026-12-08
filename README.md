@@ -1,14 +1,15 @@
 # Server-driven UI PoC, web first
 
-A Hono BFF composes screens as JSON; clients render them. This repo is at **Phase 3 (LLM
-screens)**: four screens built from templates, KV content and mocked Java data, server-rendered by
+A Hono BFF composes screens as JSON; clients render them. This repo is at **Phase 4 (scale
+readiness)**: four screens built from templates, KV content and mocked Java data, server-rendered by
 Next.js, with flagged variants, downgrade for older clients, ETags, per-section circuit breakers,
-an offline last-good screen, and model-arranged home and offers screens that fall back to the
-templates.
+an offline last-good screen, model-arranged home and offers screens that fall back to the
+templates, and Redis-backed shared state so that replicas can run behind a load balancer.
 
 ## Architecture
 
-Solid arrows work today. Dashed arrows arrive in the phase named.
+The dashed arrows apply when `STATE_STORE=redis`; the default reads the files instead. Behind a load
+balancer there are several BFF replicas (`infra/docker-compose.lb.yml`).
 
 ```mermaid
 flowchart LR
@@ -31,7 +32,7 @@ flowchart LR
   bff -- "OpenAPI/HTTP" --> mocks
   bff -- "segment + offers, HTTPS" --> llm
   prom -- "GET /metrics :9464" --> bff
-  bff -. "Redis (Phase 4)" .-> redis
+  bff -. "content, flags, cache, rate limit (RESP)" .-> redis
 ```
 
 ```mermaid
@@ -61,7 +62,8 @@ flowchart BT
 | `apps/web` | One page per route, server-side fetch, actions mapped to the Next router |
 | `mocks` | OpenAPI 3.1 specs and a Hono app standing in for the two Java services |
 | `e2e` | The Playwright flow |
-| `infra` | Docker Compose |
+| `infra` | Docker Compose (single and load-balanced) and the HAProxy config |
+| `load` | The k6 script and the script that runs the whole load test |
 | `docs/adr` | Decisions and deviations |
 
 ## Run
@@ -84,10 +86,38 @@ The commands below are written as `pnpm`; prefix them the same way if pnpm is no
 | `pnpm clients:check` | Fails if the committed clients differ from the specs |
 | `docker compose -f infra/docker-compose.yml up --build -d --wait` | bff, mocks, redis and web in containers |
 | `docker compose -f infra/docker-compose.yml down` | Stops them |
+| `docker compose -f infra/docker-compose.lb.yml up --build -d --wait` | 2 BFF replicas, HAProxy (:4080), Redis, mocks |
+| `docker compose -f infra/docker-compose.lb.yml down` | Stops them |
+| `node load/run.mjs` | Load test: starts the stack, runs k6, stops it ([results](docs/load-test.md)) |
 
 Environment variables are listed in [.env.example](.env.example). All have defaults when
 `NODE_ENV` is `development` or `test`, which `pnpm dev` and Compose set. Anywhere else `NODE_ENV`
 counts as `production` and `JWT_SECRET` is required.
+
+### Replicas and shared state
+
+`STATE_STORE=redis` with `REDIS_URL` moves content, flags, the model cache and the rate limit into
+Redis (ADR 022). Fill it once with `pnpm --filter @sdui/bff seed` (after a build); the load-balanced
+stack does that itself. Then, on that stack:
+
+```sh
+# Flip a flag: every replica applies it within a second, with no redeploy
+docker compose -f infra/docker-compose.lb.yml exec redis   redis-cli HSET sdui:flags home.variant '{"default":"a","rollout":{"b":100}}'
+# Change content: the next request shows it
+docker compose -f infra/docker-compose.lb.yml exec redis   redis-cli SET sdui:kv:home '{"copy":{"greeting":"Hello, {name}"}}'
+# More replicas
+BFF_REPLICAS=4 docker compose -f infra/docker-compose.lb.yml up -d --wait
+```
+
+The Redis adapter tests run when `REDIS_TEST_URL` is set (CI sets it):
+
+```sh
+docker run --rm -d --name sdui-test-redis -p 127.0.0.1:6399:6379 redis:8-alpine
+REDIS_TEST_URL=redis://127.0.0.1:6399 pnpm test
+docker stop sdui-test-redis
+```
+
+[docs/scaling.md](docs/scaling.md) covers scaling, SLOs and model cost.
 
 ### Generated screens
 
@@ -160,5 +190,6 @@ pnpm --filter @sdui/mocks prism:profile    # :4012
 
 ## Not yet
 
-- Redis runs in Compose only (Phase 4), so each BFF instance has its own generated-screen cache.
+- The 1,000 requests/s latency target is not met on the test laptop ([docs/load-test.md](docs/load-test.md)).
+- No load shedding: past capacity, screens degrade instead of being refused.
 - Images point at `cdn.example.com`, which serves nothing.

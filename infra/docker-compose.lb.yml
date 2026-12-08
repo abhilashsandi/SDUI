@@ -1,0 +1,108 @@
+# Two or more BFF replicas behind HAProxy, sharing Redis. For scaling demos and load tests:
+#   docker compose -f infra/docker-compose.lb.yml up --build -d --wait   # http://localhost:4080
+# `node load/run.mjs` drives it. Local only: the secret below is public.
+name: sdui-lb
+
+x-probe: &probe
+  interval: 5s
+  timeout: 3s
+  retries: 10
+  start_period: 5s
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 20m
+    max-file: '2'
+
+x-bff-environment: &bff-environment
+  # As deployed: no dev tools. The mock issuer stays on for manual calls, for user-1 only.
+  NODE_ENV: production
+  ENABLE_DEV_TOKEN: 'true'
+  PORT: '4000'
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+  JWT_SECRET: ${JWT_SECRET:-local-compose-only-secret-000000000}
+  STATE_STORE: redis
+  REDIS_URL: redis://redis:6379
+  OFFERS_URL: http://mocks:4010
+  PROFILE_URL: http://mocks:4010
+  # Load tests never reach a real model.
+  LLM_PROVIDER: mock
+
+services:
+  redis:
+    image: redis:8-alpine
+    logging: *logging
+    healthcheck:
+      <<: *probe
+      test: ['CMD', 'redis-cli', 'ping']
+
+  mocks:
+    build:
+      context: ..
+      dockerfile: mocks/Dockerfile
+    image: sdui-mocks
+    init: true
+    environment:
+      MOCKS_LATENCY_MS: ${MOCKS_LATENCY_MS:-80}
+    logging: *logging
+    healthcheck:
+      <<: *probe
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:4010/healthz']
+
+  # Fills Redis from apps/bff/content once, then exits.
+  seed:
+    image: sdui-bff
+    environment: *bff-environment
+    command: ['node', 'dist/seed.js']
+    logging: *logging
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  bff:
+    build:
+      context: ..
+      dockerfile: apps/bff/Dockerfile
+    image: sdui-bff
+    init: true
+    deploy:
+      replicas: ${BFF_REPLICAS:-2}
+    stop_grace_period: 20s
+    environment: *bff-environment
+    logging: *logging
+    depends_on:
+      mocks:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      seed:
+        condition: service_completed_successfully
+    healthcheck:
+      <<: *probe
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:4000/readyz']
+
+  lb:
+    image: haproxy:3.2.28-alpine
+    volumes:
+      - ./haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    ports:
+      - '127.0.0.1:${LB_PORT:-4080}:4000'
+    logging: *logging
+    depends_on:
+      bff:
+        condition: service_healthy
+    healthcheck:
+      <<: *probe
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:4000/readyz']
+
+  k6:
+    profiles: ['load']
+    image: grafana/k6:2.4.0
+    # So the summary can be written to the mounted folder on any host.
+    user: root
+    volumes:
+      - ../load:/load
+    environment:
+      TARGET: http://lb:4000
+      JWT_SECRET: ${JWT_SECRET:-local-compose-only-secret-000000000}

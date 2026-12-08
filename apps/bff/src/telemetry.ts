@@ -18,19 +18,28 @@ export interface TelemetryOptions {
 
 /** Call before the app is created: instruments are taken from the providers set here. */
 export function startTelemetry({ host, metricsPort, otlpEndpoint, logger }: TelemetryOptions) {
+  const closers: (() => Promise<void>)[] = [];
   const resource = defaultResource().merge(resourceFromAttributes({ 'service.name': 'bff' }));
   if (metricsPort > 0) {
     const exporter = new PrometheusExporter({ host, port: metricsPort }, (err) => {
       if (err) logger.error({ err, metricsPort }, 'metrics endpoint failed to start');
       else logger.info({ metricsPort }, 'metrics listening');
     });
-    metrics.setGlobalMeterProvider(new MeterProvider({ resource, readers: [exporter] }));
+    const provider = new MeterProvider({ resource, readers: [exporter] });
+    closers.push(() => provider.shutdown());
+    metrics.setGlobalMeterProvider(provider);
   }
   if (otlpEndpoint) {
     context.setGlobalContextManager(new AsyncLocalStorageContextManager().enable());
     // The exporter reads OTEL_EXPORTER_OTLP_ENDPOINT itself and adds the traces path.
     const exporter = new OTLPTraceExporter();
     const spanProcessors = [new BatchSpanProcessor({ exporter })];
-    trace.setGlobalTracerProvider(new TracerProvider({ resource, spanProcessors }));
+    const provider = new TracerProvider({ resource, spanProcessors });
+    closers.push(() => provider.shutdown());
+    trace.setGlobalTracerProvider(provider);
   }
+  /** Flushes buffered spans and closes the metrics port. */
+  return async () => {
+    await Promise.allSettled(closers.map((close) => close()));
+  };
 }

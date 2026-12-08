@@ -1,5 +1,5 @@
 import { createOffersClient, createProfileClient } from '@sdui/java-clients';
-import { Agent, fetch as undiciFetch } from 'undici';
+import { Agent, type Dispatcher } from 'undici';
 
 export type Fetcher = (request: Request) => Promise<Response>;
 
@@ -10,21 +10,41 @@ export interface UpstreamOptions {
   fetcher?: Fetcher;
 }
 
+/** A `Response` with one of these may not have a body. */
+const EMPTY_STATUSES = new Set([204, 205, 304]);
+
+export interface PoolOptions {
+  /** Open connections per origin. At 500 requests/s and 80 ms, about 40 are busy per service. */
+  connections?: number;
+}
+
 /** Keep-alive connections to the Java services, shared by all requests. */
-export function createPooledFetcher(): Fetcher {
-  const dispatcher = new Agent({ connections: 128, keepAliveTimeout: 10_000 });
-  return async (request) => {
-    // undici's fetch does not accept the built-in Request class, so pass its parts.
-    const body = request.body ? await request.arrayBuffer() : undefined;
-    const response = await undiciFetch(request.url, {
-      method: request.method,
-      headers: [...request.headers],
+export function createPooledFetcher({ connections = 256 }: PoolOptions = {}) {
+  // Idle connections are dropped before the services drop them, so no request meets a closed one.
+  const dispatcher = new Agent({ connections, keepAliveTimeout: 10_000 });
+  // The dispatcher's own `request` skips the WHATWG fetch layer, which costs more CPU per call. It
+  // follows no redirects and decompresses nothing, so ask for plain bodies.
+  const send: Fetcher = async (request) => {
+    const url = new URL(request.url);
+    const headers = Object.fromEntries(request.headers);
+    headers['accept-encoding'] = 'identity';
+    const answer = await dispatcher.request({
+      origin: url.origin,
+      path: `${url.pathname}${url.search}`,
+      method: request.method as Dispatcher.HttpMethod,
+      headers,
+      body: request.body ? Buffer.from(await request.arrayBuffer()) : null,
       signal: request.signal,
-      dispatcher,
-      ...(body && { body }),
     });
-    return response as unknown as Response;
+    const payload = await answer.body.arrayBuffer();
+    // The Java contracts are JSON, so the type is the only header the clients read.
+    const type = answer.headers['content-type'];
+    return new Response(EMPTY_STATUSES.has(answer.statusCode) ? null : payload, {
+      status: answer.statusCode,
+      headers: typeof type === 'string' ? { 'content-type': type } : {},
+    });
   };
+  return Object.assign(send, { close: () => dispatcher.close() });
 }
 
 export type ServiceName = 'offers' | 'profile';

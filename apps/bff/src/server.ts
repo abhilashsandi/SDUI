@@ -1,17 +1,17 @@
+import type { Server } from 'node:http';
 import { serve } from '@hono/node-server';
-import { createMemoryCacheStore } from './adapters/cache-store.js';
-import { createFileKvStore } from './adapters/kv-store.js';
-import { createMemoryRateLimiter } from './adapters/rate-limiter.js';
+import { pino } from 'pino';
 import { createApp } from './app.js';
 import { createFileManifestRegistry } from './caps/registry.js';
 import { loadEnv, type Env } from './env.js';
 import { createFlagProvider } from './flags/flag-provider.js';
-import { createJsonFileProvider } from './flags/json-file-provider.js';
 import { createGeminiProvider } from './llm/gemini-provider.js';
 import { createMockProvider } from './llm/mock-provider.js';
+import { createLifecycle } from './lifecycle.js';
 import { createLogger } from './logger.js';
+import { createSharedState } from './state.js';
 import { startTelemetry } from './telemetry.js';
-import { createUpstream } from './upstream.js';
+import { createPooledFetcher, createUpstream } from './upstream.js';
 
 function readEnv(): Env {
   try {
@@ -23,8 +23,9 @@ function readEnv(): Env {
 }
 
 const env = readEnv();
-const logger = createLogger(env.LOG_LEVEL);
-startTelemetry({
+// Asynchronous, so a slow log collector cannot stall requests. Buffered lines are flushed on exit.
+const logger = createLogger(env.LOG_LEVEL, pino.destination({ dest: 1, sync: false }));
+const stopTelemetry = startTelemetry({
   host: env.HOST,
   metricsPort: env.METRICS_PORT,
   otlpEndpoint: env.OTEL_EXPORTER_OTLP_ENDPOINT,
@@ -37,10 +38,18 @@ const provider =
   env.LLM_PROVIDER === 'gemini'
     ? createGeminiProvider({ apiKey: env.GOOGLE_GENERATIVE_AI_API_KEY, model: env.LLM_MODEL })
     : createMockProvider(env.LLM_MOCK_MODE);
+const state = await createSharedState(env, logger);
+const pool = createPooledFetcher({ connections: env.UPSTREAM_CONNECTIONS });
+const lifecycle = createLifecycle({
+  drainMs: env.SHUTDOWN_DRAIN_MS,
+  timeoutMs: env.SHUTDOWN_TIMEOUT_MS,
+  logger,
+});
 const app = createApp({
   logger,
-  kv: createFileKvStore(env.KV_FILE),
-  flags: createFlagProvider(createJsonFileProvider(env.FLAGS_FILE), logger),
+  isDraining: lifecycle.isDraining,
+  kv: state.kv,
+  flags: createFlagProvider(state.flagProvider, logger),
   caps: createFileManifestRegistry(env.CAPS_DIR, logger),
   resilience: {
     timeoutMs: env.SECTION_TIMEOUT_MS,
@@ -48,14 +57,12 @@ const app = createApp({
     resetMs: env.BREAKER_RESET_MS,
   },
   devTools: env.DEV_TOOLS,
-  rateLimiter: createMemoryRateLimiter({
-    max: env.RATE_LIMIT_MAX,
-    windowSec: env.RATE_LIMIT_WINDOW_SEC,
-  }),
+  rateLimiter: state.rateLimiter,
   upstream: createUpstream({
     offersUrl: env.OFFERS_URL,
     profileUrl: env.PROFILE_URL,
     timeoutMs: env.UPSTREAM_TIMEOUT_MS,
+    fetcher: pool,
   }),
   jwt: {
     secret: env.JWT_SECRET,
@@ -66,13 +73,28 @@ const app = createApp({
   devToken: env.ENABLE_DEV_TOKEN,
   llm: {
     provider,
-    cache: createMemoryCacheStore(),
+    cache: state.cache,
     cacheTtlSec: env.LLM_CACHE_TTL_SEC,
     timeoutMs: env.LLM_TIMEOUT_MS,
     backgroundTimeoutMs: env.LLM_BACKGROUND_FILL ? env.LLM_BACKGROUND_TIMEOUT_MS : undefined,
   },
 });
 
-serve({ fetch: app.fetch, port: env.PORT, hostname: env.HOST }, (info) => {
-  logger.info({ port: info.port }, 'bff listening');
-});
+// `serve` makes a plain HTTP/1.1 server unless told otherwise.
+const server = serve({ fetch: app.fetch, port: env.PORT, hostname: env.HOST }, (info) => {
+  logger.info({ port: info.port, stateStore: env.STATE_STORE }, 'bff listening');
+}) as Server;
+server.keepAliveTimeout = env.KEEP_ALIVE_TIMEOUT_MS;
+// Must exceed the keep-alive time, or a reused connection can be cut while its headers arrive.
+server.headersTimeout = env.KEEP_ALIVE_TIMEOUT_MS + 1000;
+lifecycle.watch(server);
+
+async function release() {
+  await Promise.allSettled([pool.close(), state.close(), stopTelemetry()]);
+}
+
+for (const signal of ['SIGTERM', 'SIGINT'] as const) {
+  process.on(signal, () => {
+    void lifecycle.shutdown(server, release).then((code) => process.exit(code));
+  });
+}

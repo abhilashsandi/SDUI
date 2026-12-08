@@ -52,6 +52,21 @@ describe('environment (INV-14)', () => {
     expect(loadEnv({ ...base, SECTION_TIMEOUT_MS: '1999' }).SECTION_TIMEOUT_MS).toBe(1999);
   });
 
+  it('needs a Redis URL only when Redis holds the state', () => {
+    expect(loadEnv({ NODE_ENV: 'test' }).STATE_STORE).toBe('memory');
+    expect(() => loadEnv({ NODE_ENV: 'test', STATE_STORE: 'redis' })).toThrow('REDIS_URL');
+    const env = loadEnv({ NODE_ENV: 'test', STATE_STORE: 'redis', REDIS_URL: 'redis://r:6379' });
+    expect(env.REDIS_URL).toBe('redis://r:6379');
+  });
+
+  it('drains before closing in production, within the shutdown deadline', () => {
+    const secret = 'a-production-secret-of-32-characters';
+    expect(loadEnv({ JWT_SECRET: secret }).SHUTDOWN_DRAIN_MS).toBe(3000);
+    expect(loadEnv({ NODE_ENV: 'development' }).SHUTDOWN_DRAIN_MS).toBe(0);
+    const late = { NODE_ENV: 'test', SHUTDOWN_DRAIN_MS: '500', SHUTDOWN_TIMEOUT_MS: '500' };
+    expect(() => loadEnv(late)).toThrow('SHUTDOWN_DRAIN_MS');
+  });
+
   const secret = 'a-production-secret-of-32-characters';
 
   it('requires a JWT secret and turns the dev issuer off in production', () => {
@@ -95,6 +110,11 @@ describe('environment (INV-14)', () => {
     ['LLM_BACKGROUND_TIMEOUT_MS', '0'],
     ['METRICS_PORT', '-1'],
     ['OTEL_EXPORTER_OTLP_ENDPOINT', 'collector'],
+    ['STATE_STORE', 'disk'],
+    ['REDIS_URL', 'http://localhost:6379'],
+    ['REDIS_URL', 'not a url'],
+    ['SHUTDOWN_DRAIN_MS', '-1'],
+    ['UPSTREAM_CONNECTIONS', '0'],
   ])('names %s when it is "%s"', (name, value) => {
     expect(() => loadEnv({ [name]: value })).toThrow(name);
   });
@@ -102,6 +122,7 @@ describe('environment (INV-14)', () => {
   it.each<[string, string, Record<string, string | undefined>]>([
     ['PORT', 'a bad port', { PORT: 'not-a-port' }],
     ['JWT_SECRET', 'no NODE_ENV or secret', { NODE_ENV: undefined, JWT_SECRET: undefined }],
+    ['REDIS_URL', 'a bad Redis URL', { STATE_STORE: 'redis', REDIS_URL: 'localhost:6379' }],
   ])(
     'stops the process at startup naming %s, given %s',
     (name, _case, overrides) => {

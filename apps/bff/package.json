@@ -8,6 +8,7 @@
     "build": "tsc -p tsconfig.build.json",
     "dev": "tsx watch src/dev.ts",
     "start": "node dist/server.js",
+    "seed": "node dist/seed.js",
     "lint": "eslint .",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run"
@@ -30,6 +31,7 @@
     "ai": "catalog:",
     "cockatiel": "catalog:",
     "hono": "catalog:",
+    "ioredis": "catalog:",
     "pino": "catalog:",
     "undici": "catalog:",
     "zod": "catalog:"

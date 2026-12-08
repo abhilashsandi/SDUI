@@ -42,6 +42,8 @@ export interface AppDeps {
   devToken: boolean;
   /** `timeoutMs` bounds a whole generated-screen request, model call included. */
   llm: SectionSourceOptions & { timeoutMs: number };
+  /** True once shutdown has begun, so the load balancer stops sending requests here. */
+  isDraining?: () => boolean;
   /** Defaults to the global meter. */
   meter?: Meter;
 }
@@ -79,8 +81,11 @@ export function createApp(deps: AppDeps) {
   app.use('/v1/screens/*', caps(deps.caps, logger));
 
   app.get('/healthz', (c) => c.json({ status: 'ok' }));
-  // Nothing to wait for: content falls back to defaults and sections to empty states.
-  app.get('/readyz', (c) => c.json({ status: 'ready' }));
+  // Only draining makes an instance unready. A Redis or backend outage must not: every replica
+  // would fail at once, while content, flags and sections all have defaults.
+  app.get('/readyz', (c) =>
+    deps.isDraining?.() ? c.json({ status: 'draining' }, 503) : c.json({ status: 'ready' }),
+  );
 
   // Built once: the circuit breakers live as long as the instance.
   const compose = createComposer(deps.kv, createSectionLoaders(deps.resilience, logger));
