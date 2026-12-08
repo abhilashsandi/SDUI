@@ -9,6 +9,8 @@ shared behaviour suite for adding further renderers.
 
 ## Architecture
 
+Start with the [technical overview](docs/tech-overview.md): tech stack, structure and endpoints.
+
 As-built diagrams ([notes and differences from the plan](docs/architecture/README.md)):
 
 - [System context](docs/architecture/system-context.png)
