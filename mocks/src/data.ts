@@ -12,6 +12,7 @@ export const offers: Offer[] = [
   {
     id: 'offer-books',
     title: '10% off books',
+    imageUrl: 'https://cdn.example.com/offers/books.png',
     description: 'On any order from the partner bookshop.',
   },
 ];

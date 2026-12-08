@@ -7,13 +7,13 @@
   --sdui-space-lg: 1.5rem;
   --sdui-space-xl: 2.5rem;
 
-  --sdui-color-default: #1c1f26;
-  --sdui-color-muted: #59606e;
-  --sdui-color-primary: #1d4ed8;
+  --sdui-color-default: #351c24;
+  --sdui-color-muted: #695b60;
+  --sdui-color-primary: #af2038;
   --sdui-color-success: #166534;
   --sdui-color-warning: #92400e;
   --sdui-color-danger: #b91c1c;
-  --sdui-color-inverse: #1c1f26;
+  --sdui-color-inverse: #351c24;
   --sdui-color-surface: #ffffff;
 }
 

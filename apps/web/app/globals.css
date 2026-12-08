@@ -1,66 +1,89 @@
-body {
-  margin: 0;
-  font-family: system-ui, sans-serif;
-  color: var(--sdui-color-default);
-  background: var(--sdui-color-surface);
-}
-main {
-  max-width: 40rem;
-  margin: 0 auto;
-}
-.toast-region {
-  position: fixed;
-  inset: auto 1rem 1rem;
-  display: flex;
-  justify-content: center;
-  pointer-events: none;
-}
-.toast {
-  margin: 0;
-  padding: 0.75rem 1rem;
-  border: 2px solid;
-  border-radius: 0.5rem;
-  background: var(--sdui-color-surface);
+@import "tailwindcss";
+
+@theme {
+  --color-ink: var(--sdui-color-default);
+  --color-accent: var(--sdui-color-primary);
+  --color-blush: #fbe9eb;
+  --color-burgundy: #77192e;
+  --color-paper: #fffbfa;
+  --color-line: #e3cfd2;
+  --font-sans: "Segoe UI", system-ui, sans-serif;
+  --font-display: Georgia, "Times New Roman", serif;
 }
 
-.stale-notice {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--sdui-space-md);
-  margin: var(--sdui-space-md);
-  padding: 0 var(--sdui-space-md);
-  border: 1px solid var(--sdui-color-muted);
-  border-radius: 8px;
+body { @apply m-0 min-h-screen bg-paper font-sans text-ink antialiased; }
+:focus-visible { outline: 3px solid #981938; outline-offset: 4px; }
+.member-header { @apply border-b border-line bg-white; }
+.member-bar, main { @apply mx-auto w-full max-w-6xl px-4 sm:px-8 lg:px-12; }
+.member-bar { @apply flex flex-wrap items-center justify-between gap-x-8 gap-y-1 py-3 sm:py-4; }
+.wordmark { @apply flex min-h-11 items-center gap-3 text-xl font-bold tracking-tight; }
+.brand-mark {
+  @apply block size-8 rounded-full bg-accent;
+  background-image: repeating-radial-gradient(ellipse at 100% 100%, transparent 0 4px, #ffd4c8 5px 6px);
 }
+.member-bar nav { @apply flex flex-wrap gap-1; }
+.member-bar nav a { @apply inline-flex min-h-11 items-center rounded-full px-4 text-sm font-semibold text-accent hover:bg-blush; }
+.member-bar nav a[aria-current] { @apply bg-blush text-ink; }
+main { @apply pb-12 pt-6 sm:pt-9; overflow-wrap: anywhere; }
+/* The page supplies the outer gutter for the built-in templates. */
+main[data-source="template"] > .sdui-stack { padding-inline: 0 !important; }
+.sdui-stack { min-width: 0; }
+.sdui-stack[style*="row"] { flex-wrap: wrap; }
+.sdui-text-display, .gallery h1 {
+  @apply font-display font-normal tracking-tight;
+  font-size: clamp(2.4rem, 5vw, 4.4rem);
+  line-height: 1.08;
+}
+.sdui-section-header h2, .sdui-text-title {
+  @apply font-display text-3xl font-normal tracking-tight sm:text-4xl;
+}
+main[data-screen="home"] > .sdui-stack > :is(.sdui-text-display,.sdui-section-header:first-child) {
+  @apply mb-3 flex min-h-40 flex-col justify-center overflow-hidden rounded-3xl bg-burgundy px-6 py-8 text-white sm:min-h-52 sm:px-12;
+  background-image: linear-gradient(90deg, var(--color-burgundy) 35%, transparent 85%),
+    repeating-radial-gradient(ellipse at 110% 110%, transparent 0 15px, #d57e89 16px 17px, transparent 18px 22px);
+}
+main[data-screen="home"] > .sdui-stack > .sdui-section-header:first-child h2 { font-size: clamp(2.4rem, 5vw, 4.4rem); }
+main > .sdui-stack > .sdui-section-header { @apply mt-2; }
+.sdui-card {
+  @apply relative min-w-0 gap-2 rounded-2xl border-line bg-white p-5 sm:p-6;
+}
+.sdui-card .sdui-image {
+  @apply mb-3 rounded-xl;
+  aspect-ratio: 2.55;
+}
+.sdui-card h3 { @apply font-display text-2xl font-normal tracking-tight sm:text-3xl; }
+.sdui-card p { @apply leading-relaxed; }
+.sdui-card .sdui-button { @apply mt-auto; }
+.sdui-card p:last-of-type { @apply mb-3; }
+.sdui-badge { @apply rounded-full bg-blush px-3 py-1 text-xs font-semibold text-accent; }
+.sdui-card:has(.sdui-image) .sdui-badge { @apply absolute left-7 top-7 bg-white sm:left-9 sm:top-9; }
+.sdui-button, main [role="alert"] button, .stale-notice button {
+  @apply inline-flex min-h-11 w-fit max-w-full cursor-pointer items-center justify-center rounded-full px-5 py-2 text-sm font-semibold;
+}
+.sdui-button-primary, main [role="alert"] button, .stale-notice button { @apply bg-accent text-white hover:bg-ink; }
+.sdui-button-secondary { @apply border-line bg-white text-accent hover:border-accent hover:bg-blush; }
+.sdui-button-tertiary { @apply underline-offset-4; }
+.sdui-button:disabled { @apply cursor-default opacity-50; }
+.sdui-field { @apply w-full max-w-lg; }
+.sdui-field label, .sdui-empty-title { @apply font-semibold; }
+.sdui-field input { @apply min-w-0 rounded-xl bg-white px-4; }
+.sdui-empty, main > [role="alert"], .stale-notice { @apply rounded-xl border border-line bg-white p-5; }
+.stale-notice, main > [role="alert"] { @apply mb-5 flex flex-wrap items-center justify-between gap-4; }
+main[data-screen="offerDetail"] > .sdui-stack > .sdui-image { @apply max-h-80 rounded-2xl; }
+.source-badge, .dev-panel { @apply my-5 text-sm text-slate-600; }
+.dev-panel { @apply border-t border-line pt-4; }
+.dev-panel summary { @apply w-fit cursor-pointer py-2; }
+.dev-panel pre { @apply mt-2 max-h-96 overflow-auto rounded-xl bg-ink p-4 text-slate-100; }
+.toast-region { @apply pointer-events-none fixed inset-x-4 bottom-5 z-10 flex justify-center; }
+.toast { @apply rounded-xl border bg-white px-5 py-3 font-semibold shadow-lg; }
+.gallery { @apply grid items-start gap-5 md:grid-cols-2; }
+.gallery h1 { @apply col-span-full mb-3; }
+.gallery section { @apply min-w-0 rounded-2xl border border-line bg-white p-5; }
+.gallery-type { @apply mb-4 border-b border-line pb-3 font-mono text-base font-semibold; }
 
-.source-badge {
-  margin: var(--sdui-space-md) var(--sdui-space-lg) 0;
-  color: var(--sdui-color-muted);
-  font-size: 0.85rem;
-}
-
-.gallery {
-  padding: 0 var(--sdui-space-md);
-}
-.gallery > section {
-  margin-bottom: var(--sdui-space-xl);
-}
-.gallery-type {
-  padding-bottom: var(--sdui-space-xs);
-  border-bottom: 1px solid var(--sdui-color-muted);
-  font-family: ui-monospace, monospace;
-  font-size: 1rem;
-}
-
-.dev-panel {
-  margin: var(--sdui-space-lg) var(--sdui-space-md);
-  font-size: 0.85rem;
-}
-.dev-panel pre {
-  max-height: 24rem;
-  overflow: auto;
-  padding: var(--sdui-space-sm);
-  border: 1px solid var(--sdui-color-muted);
-  border-radius: 8px;
+@media (min-width: 44rem) {
+  main[data-source="template"]:is([data-screen="home"], [data-screen="offers"]) > .sdui-stack:has(> .sdui-card) {
+    @apply grid grid-cols-2;
+  }
+  main[data-source="template"] > .sdui-stack > :not(.sdui-card) { grid-column: 1 / -1; }
 }

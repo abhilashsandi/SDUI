@@ -1,6 +1,7 @@
 'use client';
 
 import type { ActionHandlers } from '@sdui/renderer-core';
+import { webRegistry } from '../lib/web-registry';
 import { Renderer } from '@sdui/renderer-web';
 import { useSyncExternalStore } from 'react';
 import { galleryScreens } from '../lib/gallery';
@@ -39,7 +40,7 @@ export function Gallery() {
           <h2 id={`gallery-${type}`} className="gallery-type">
             {type}
           </h2>
-          <Renderer screen={screen} handlers={handlers} telemetry={consoleTelemetry} />
+          <Renderer registry={webRegistry} screen={screen} handlers={handlers} telemetry={consoleTelemetry} />
         </section>
       ))}
     </main>

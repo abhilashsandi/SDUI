@@ -46,6 +46,11 @@ test.describe('without JavaScript', () => {
     await expect(page.getByRole('heading', { name: 'All offers' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Free coffee on Fridays' })).toBeVisible();
 
+    // The compiled theme styles both the app shell and BFF-authored cards before hydration.
+    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(255, 251, 250)');
+    await expect(page.getByRole('button', { name: 'View offer' }).first())
+      .toHaveCSS('background-color', 'rgb(175, 32, 56)');
+
     const original = readFileSync(KV_FILE, 'utf8');
     const content = JSON.parse(original);
     content.offers = { sections: ['home', 'offers'], copy: { offersTitle: 'Fresh deals' } };

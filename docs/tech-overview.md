@@ -42,7 +42,7 @@ Exact versions are pinned once, in the `catalog` of `pnpm-workspace.yaml`.
 | Shared state | Redis through ioredis | Redis 8, ioredis 6.1.1 |
 | Web | Next.js (App Router), React | 16.5.0, 19.3.1 |
 | Client data and offline | TanStack Query, IndexedDB through `idb-keyval` | 5.108.5, 6.3.0 |
-| Styling | Plain stylesheet driven by design tokens | |
+| Styling | Tailwind CSS in the web app, shared renderer design tokens | 4.3.5 |
 | Logging and telemetry | pino, OpenTelemetry (OTLP traces, Prometheus metrics) | pino 10.4.0 |
 | Tests | Vitest, Testing Library, Playwright | 5.1.2, 16.3.3, 1.65.2 |
 | Lint | ESLint, typescript-eslint | 10.16.0, 8.74.0 |
@@ -50,6 +50,11 @@ Exact versions are pinned once, in the `catalog` of `pnpm-workspace.yaml`.
 | Containers | Docker Compose, HAProxy | HAProxy 3.2.28 |
 | Diagrams | Mermaid CLI, with a generated draw.io file | 12.2.0 |
 | CI | GitHub Actions | |
+
+Tailwind compiles the web stylesheet during the Next.js build. Next.js serves that CSS with the
+initial HTML, so the theme is visible before hydration. The BFF selects semantic tokens such as
+`primary` in screen JSON. The web renderer maps those tokens to CSS variables. New utility classes
+need to be included in the web build before a screen can rely on their styles.
 
 ## Repository structure
 

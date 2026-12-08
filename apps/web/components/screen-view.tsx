@@ -1,5 +1,6 @@
 'use client';
 
+import { webRegistry } from '../lib/web-registry';
 import { Renderer } from '@sdui/renderer-web';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
@@ -61,7 +62,7 @@ export function ScreenView(props: ScreenViewProps) {
   });
 
   return (
-    <main data-interactive={interactive}>
+    <main data-screen={screen?.screenId} data-source={screen?.source} data-interactive={interactive}>
       {updateRequired ? (
         <UpdatePrompt />
       ) : screen ? (
@@ -72,7 +73,7 @@ export function ScreenView(props: ScreenViewProps) {
               Source: <strong data-testid="screen-source">{screen.source}</strong>
             </p>
           )}
-          <Renderer
+          <Renderer registry={webRegistry}
             key={key}
             screen={screen}
             handlers={handlers}
