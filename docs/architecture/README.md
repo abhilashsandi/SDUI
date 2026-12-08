@@ -27,6 +27,7 @@ Edit a `.mmd` file, then run `npm run diagrams` (after `pnpm install`) and commi
 ### Deployment
 
 - **No CDN.** `cdn.example.com` is only an allowlist entry for image URLs, and nothing serves it.
+  The web app replaces the known sample URLs with photos in `apps/web/public/media`.
   No screen response is shared-cacheable: all are `private, no-cache` (or `no-store`). Segment-level
   CDN caching is described in [scaling.md](../scaling.md) but not built.
 - **No OTel collector,** and `infra/` has no config for one. Traces leave over OTLP/HTTP only when

@@ -25,8 +25,8 @@ body { @apply m-0 min-h-screen bg-paper font-sans text-ink antialiased; }
 .member-bar nav a { @apply inline-flex min-h-11 items-center rounded-full px-4 text-sm font-semibold text-accent hover:bg-blush; }
 .member-bar nav a[aria-current] { @apply bg-blush text-ink; }
 main { @apply pb-12 pt-6 sm:pt-9; overflow-wrap: anywhere; }
-/* The page supplies the outer gutter for the built-in templates. */
-main[data-source="template"] > .sdui-stack { padding-inline: 0 !important; }
+/* The page supplies the outer gutter for every screen. */
+main[data-screen] > .sdui-stack { padding-inline: 0 !important; }
 .sdui-stack { min-width: 0; }
 .sdui-stack[style*="row"] { flex-wrap: wrap; }
 .sdui-text-display, .gallery h1 {
@@ -81,9 +81,10 @@ main[data-screen="offerDetail"] > .sdui-stack > .sdui-image { @apply max-h-80 ro
 .gallery section { @apply min-w-0 rounded-2xl border border-line bg-white p-5; }
 .gallery-type { @apply mb-4 border-b border-line pb-3 font-mono text-base font-semibold; }
 
+/* A fallback is the template. A model's screen heads each group of cards, so it stays one column. */
 @media (min-width: 44rem) {
-  main[data-source="template"]:is([data-screen="home"], [data-screen="offers"]) > .sdui-stack:has(> .sdui-card) {
+  main:not([data-source="llm"]):is([data-screen="home"], [data-screen="offers"]) > .sdui-stack:has(> .sdui-card) {
     @apply grid grid-cols-2;
   }
-  main[data-source="template"] > .sdui-stack > :not(.sdui-card) { grid-column: 1 / -1; }
+  main:not([data-source="llm"]) > .sdui-stack > :not(.sdui-card) { grid-column: 1 / -1; }
 }

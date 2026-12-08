@@ -11,6 +11,8 @@ Status: accepted (Phase 1)
   which would break reading the page without JavaScript.
 - Styling is one plain stylesheet with `sdui-` class names and token CSS variables, not Tailwind
   or CSS modules: the package is also imported by Node to generate the caps manifest.
+  Update (2026-12-08): this still holds for `renderer-web`. `apps/web` now uses Tailwind in
+  `globals.css` for the page shell and to theme the `sdui-` classes.
 - OpenTelemetry is instrumented with `@hono/otel` but no SDK or exporter is configured, so spans
   and metrics are discarded until one is added.
 - The BFF accepts `X-SDUI-Schema` and `X-SDUI-Caps` but does not act on them until Phase 2. CI

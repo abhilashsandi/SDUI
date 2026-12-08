@@ -218,4 +218,5 @@ pnpm --filter @sdui/mocks prism:profile    # :4012
 
 - The 1,000 requests/s latency target is not met on the test laptop ([docs/load-test.md](docs/load-test.md)).
 - No load shedding: past capacity, screens degrade instead of being refused.
-- Images point at `cdn.example.com`, which serves nothing.
+- Images point at `cdn.example.com`, which serves nothing. The web app swaps the sample ones for
+  local photos (`apps/web/lib/web-registry.ts`); any other image is broken.
