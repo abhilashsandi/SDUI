@@ -43,6 +43,7 @@ describe('home variant from the flag file', () => {
     return { ...context, rev, revs };
   }
 
+  // Hundreds of requests: under a full parallel test run it can need more than the 5 s default.
   it('flips to 50% and back on the next request, with no restart', async () => {
     const { writeFlags, revs } = rollout();
     expect(new Set(await revs())).toEqual(new Set(['home-2']));
@@ -54,7 +55,7 @@ describe('home variant from the flag file', () => {
 
     writeFlags({ 'home.variant': { default: 'a', rollout: { b: 0 } } });
     expect(new Set(await revs())).toEqual(new Set(['home-2']));
-  });
+  }, 20_000);
 
   it.each<[string, unknown]>([
     ['broken JSON', '{'],

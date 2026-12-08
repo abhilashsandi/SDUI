@@ -10,6 +10,7 @@ export interface ScreenQuery {
   userId: string | undefined;
   route: Route;
   params: Record<string, string>;
+  generated?: boolean;
   lastGood: LastGood | undefined;
 }
 
@@ -30,11 +31,14 @@ function persistTo(lastGood: LastGood): QueryPersister<ScreenEnvelope, QueryKey>
 }
 
 /** The query for one screen. The key holds the user and caps, so neither can cross over. */
-export function screenQuery({ bff, userId, route, params, lastGood }: ScreenQuery) {
+export function screenQuery(source: ScreenQuery) {
+  const { bff, userId, route, params, generated = false, lastGood } = source;
+  const key: unknown[] = ['screen', userId ?? null, bff.capsHash, route, params];
   return {
-    queryKey: ['screen', userId ?? null, bff.capsHash, route, params] as QueryKey,
+    // The generated form is saved apart from the template screen.
+    queryKey: (generated ? [...key, 'generated'] : key) as QueryKey,
     queryFn: async () => {
-      const screen = await fetchScreen(bff, route, params);
+      const screen = await fetchScreen(bff, route, params, generated);
       // The token may have been replaced meanwhile; never file a screen under another user.
       if (tokenSubject(bff.token()) !== userId) throw new Error('the signed-in user changed');
       return screen;

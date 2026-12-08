@@ -32,6 +32,8 @@ function createBff() {
           PROFILE_URL: mocks,
           CORS_ORIGINS: `http://localhost:${WEB_PORT}`,
           LOG_LEVEL: 'silent',
+          // No metrics port, so a running stack cannot clash with the test.
+          METRICS_PORT: '0',
         },
       });
       for (let tries = 0; !(await answers()); tries += 1) {

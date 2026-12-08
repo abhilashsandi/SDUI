@@ -14,5 +14,5 @@ ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=build /out .
 USER node
-EXPOSE 4000
+EXPOSE 4000 9464
 CMD ["node", "dist/server.js"]

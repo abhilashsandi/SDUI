@@ -1,3 +1,4 @@
 {
-  "home.variant": { "default": "a", "rollout": { "b": 0 } }
+  "home.variant": { "default": "a", "rollout": { "b": 0 } },
+  "llm.screens": { "default": "on" }
 }

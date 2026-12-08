@@ -1,10 +1,15 @@
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
+import { MOCK_MODES } from './llm/mock-provider.js';
 
 /** Only for local development and tests; anything else must set JWT_SECRET. */
 export const DEV_JWT_SECRET = 'local-development-only-secret-0000';
 
 const HttpUrl = z.url({ protocol: /^https?$/ });
+
+/** Compose passes unset variables through as empty strings. */
+const optional = <T extends z.ZodType>(schema: T) =>
+  z.preprocess((value) => (value === '' ? undefined : value), schema.optional());
 
 const Env = z
   .object({
@@ -44,6 +49,22 @@ const Env = z
     JWT_ISSUER: z.string().min(1).default('sdui-mock-issuer'),
     JWT_AUDIENCE: z.string().min(1).default('sdui-bff'),
     ENABLE_DEV_TOKEN: z.enum(['true', 'false']).optional(),
+    LLM_PROVIDER: z.enum(['mock', 'gemini']).default('mock'),
+    LLM_MOCK_MODE: z.enum(MOCK_MODES).default('success'),
+    LLM_MODEL: z
+      .string()
+      .regex(/^[a-z0-9.-]+$/)
+      .default('gemini-3.5-flash-lite'),
+    // Never required: without it the Gemini provider falls back to templates.
+    GOOGLE_GENERATIVE_AI_API_KEY: optional(z.string().trim().min(1)),
+    // Capped so that a timed-out request still answers within 2.6 s (OKR-2).
+    LLM_TIMEOUT_MS: z.coerce.number().int().min(1).max(2500).default(2500),
+    // Opt-in (ADR 021): a call may outlive its request, up to its own limit, only to fill the cache.
+    LLM_BACKGROUND_FILL: z.enum(['true', 'false']).default('false'),
+    LLM_BACKGROUND_TIMEOUT_MS: z.coerce.number().int().min(1).max(60_000).default(15_000),
+    LLM_CACHE_TTL_SEC: z.coerce.number().int().min(1).max(86_400).default(300),
+    METRICS_PORT: z.coerce.number().int().min(0).max(65535).default(9464),
+    OTEL_EXPORTER_OTLP_ENDPOINT: optional(HttpUrl),
   })
   .transform((env, ctx) => {
     const development = env.NODE_ENV !== 'production';
@@ -56,6 +77,15 @@ const Env = z
       });
       return z.NEVER;
     }
+    // The template needs the data, so data that loads past the deadline would break OKR-2.
+    if (env.SECTION_TIMEOUT_MS >= env.LLM_TIMEOUT_MS) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['SECTION_TIMEOUT_MS'],
+        message: 'must be less than LLM_TIMEOUT_MS',
+      });
+      return z.NEVER;
+    }
     return {
       ...env,
       JWT_SECRET: secret,
@@ -63,6 +93,7 @@ const Env = z
       ENABLE_DEV_TOKEN: env.ENABLE_DEV_TOKEN ? env.ENABLE_DEV_TOKEN === 'true' : development,
       /** Admin preview, fault injection and tokens for any user. Never on in production. */
       DEV_TOOLS: development,
+      LLM_BACKGROUND_FILL: env.LLM_BACKGROUND_FILL === 'true',
     };
   });
 

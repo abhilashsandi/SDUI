@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { COMPONENT_TYPES } from '@sdui/schema';
 import { createCapsManifest } from '@sdui/schema/caps';
 import { Hono } from 'hono';
+import { createMemoryCacheStore } from './adapters/cache-store.js';
 import { createFileKvStore } from './adapters/kv-store.js';
 import { createMemoryRateLimiter } from './adapters/rate-limiter.js';
 import { createApp, type AppDeps } from './app.js';
@@ -12,6 +13,7 @@ import { issueToken, type JwtConfig } from './auth/jwt.js';
 import { createFileManifestRegistry } from './caps/registry.js';
 import { createFlagProvider } from './flags/flag-provider.js';
 import { createJsonFileProvider } from './flags/json-file-provider.js';
+import { createMockProvider } from './llm/mock-provider.js';
 import { createLogger } from './logger.js';
 import { createUpstream } from './upstream.js';
 
@@ -81,7 +83,7 @@ export function setup(overrides: Partial<AppDeps> = {}) {
   const flagsFile = join(dirname(kvFile), 'flags.json');
   const writeFlags = (content: unknown) =>
     writeFileSync(flagsFile, typeof content === 'string' ? content : JSON.stringify(content));
-  writeFlags({ 'home.variant': { default: 'a' } });
+  writeFlags({ 'home.variant': { default: 'a' }, 'llm.screens': { default: 'on' } });
 
   const app = createApp({
     logger,
@@ -100,6 +102,12 @@ export function setup(overrides: Partial<AppDeps> = {}) {
     jwt,
     corsOrigins: ['http://web.test'],
     devToken: true,
+    llm: {
+      provider: createMockProvider(),
+      cache: createMemoryCacheStore(),
+      cacheTtlSec: 60,
+      timeoutMs: 2500,
+    },
     ...overrides,
   });
 

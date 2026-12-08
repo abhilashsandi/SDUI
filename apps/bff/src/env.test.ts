@@ -19,6 +19,39 @@ describe('environment (INV-14)', () => {
     expect(loadEnv({ NODE_ENV: 'test' }).DEV_TOOLS).toBe(true);
   });
 
+  it('uses the mock model unless asked, and never needs a key', () => {
+    expect(loadEnv({ NODE_ENV: 'test' })).toMatchObject({
+      LLM_PROVIDER: 'mock',
+      LLM_TIMEOUT_MS: 2500,
+      LLM_MODEL: 'gemini-3.5-flash-lite',
+      METRICS_PORT: 9464,
+    });
+    const gemini = loadEnv({
+      NODE_ENV: 'test',
+      LLM_PROVIDER: 'gemini',
+      GOOGLE_GENERATIVE_AI_API_KEY: '',
+      OTEL_EXPORTER_OTLP_ENDPOINT: '',
+    });
+    expect(gemini.GOOGLE_GENERATIVE_AI_API_KEY).toBeUndefined();
+    expect(gemini.OTEL_EXPORTER_OTLP_ENDPOINT).toBeUndefined();
+  });
+
+  it('keeps background cache fill off unless asked (ADR 021)', () => {
+    expect(loadEnv({ NODE_ENV: 'test' })).toMatchObject({
+      LLM_BACKGROUND_FILL: false,
+      LLM_BACKGROUND_TIMEOUT_MS: 15_000,
+    });
+    expect(loadEnv({ NODE_ENV: 'test', LLM_BACKGROUND_FILL: 'true' }).LLM_BACKGROUND_FILL).toBe(
+      true,
+    );
+  });
+
+  it('refuses section timeouts that would let data loading outlast the deadline (OKR-2)', () => {
+    const base = { NODE_ENV: 'test', LLM_TIMEOUT_MS: '2000' };
+    expect(() => loadEnv({ ...base, SECTION_TIMEOUT_MS: '2000' })).toThrow('SECTION_TIMEOUT_MS');
+    expect(loadEnv({ ...base, SECTION_TIMEOUT_MS: '1999' }).SECTION_TIMEOUT_MS).toBe(1999);
+  });
+
   const secret = 'a-production-secret-of-32-characters';
 
   it('requires a JWT secret and turns the dev issuer off in production', () => {
@@ -56,6 +89,12 @@ describe('environment (INV-14)', () => {
     ['CORS_ORIGINS', '*'],
     ['ENABLE_DEV_TOKEN', 'yes'],
     ['RATE_LIMIT_MAX', '0'],
+    ['LLM_PROVIDER', 'openai'],
+    ['LLM_TIMEOUT_MS', '3000'],
+    ['LLM_BACKGROUND_FILL', 'yes'],
+    ['LLM_BACKGROUND_TIMEOUT_MS', '0'],
+    ['METRICS_PORT', '-1'],
+    ['OTEL_EXPORTER_OTLP_ENDPOINT', 'collector'],
   ])('names %s when it is "%s"', (name, value) => {
     expect(() => loadEnv({ [name]: value })).toThrow(name);
   });

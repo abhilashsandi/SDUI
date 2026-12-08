@@ -1,4 +1,4 @@
-import { Route, SCHEMA_VERSION, type UpdateRequired } from '@sdui/schema';
+import { Route, SCHEMA_VERSION, type Screen, type UpdateRequired } from '@sdui/schema';
 import { Hono, type Context } from 'hono';
 import type { Logger } from 'pino';
 import { downgrade, type Downgraded } from '../caps/downgrade.js';
@@ -10,7 +10,7 @@ import type { ChaosUpstream } from '../upstream.js';
 import type { AppEnv } from '../variables.js';
 
 /** The only locale so far; it is part of the cache key so that more can be added. */
-const LOCALE = 'en';
+export const LOCALE = 'en';
 
 export interface ScreenDeps {
   compose: Composer;
@@ -28,6 +28,35 @@ export function updateRequired(c: Context<AppEnv>, screenId: Route) {
     screenId,
   };
   return c.json(body);
+}
+
+/** What a screen route knows about its caller, and the variant the flags give them. */
+export async function screenRequest(
+  c: Context<AppEnv>,
+  deps: Pick<ScreenDeps, 'flags' | 'upstream' | 'logger' | 'devTools'>,
+  id: Route,
+) {
+  const logger = deps.logger.child({ requestId: c.get('requestId') });
+  const userId = c.get('userId');
+  const segment = c.get('segment');
+  const variants = SCREEN_VARIANTS[id];
+  const flagContext = { userId, segment, locale: LOCALE };
+  const variant =
+    variants.length > 1
+      ? await deps.flags.variant(`${id}.variant`, variants, flagContext)
+      : variants[0];
+  const upstream = deps.devTools
+    ? deps.upstream.withChaos(parseChaos(c.req.queries('fail') ?? [], c.req.queries('lat') ?? []))
+    : deps.upstream;
+  const offerId = c.req.query('offerId') ?? '';
+  return { segment, flagContext, request: { userId, offerId, variant, upstream, logger } };
+}
+
+/** Downgrades to the client's caps, then answers with an ETag or a 304. */
+export function sendScreen(c: Context<AppEnv>, screen: Screen, id: Route, variant: string) {
+  const caps = c.get('caps');
+  const identity = [c.get('userId'), c.get('segment'), LOCALE, variant];
+  return send(c, downgrade(screen, caps), id, [...identity, caps.hash, caps.schemaVersion]);
 }
 
 /** Answers 304 when the client already holds exactly this representation. */
@@ -48,30 +77,8 @@ export function screenRoutes(deps: ScreenDeps) {
     const id = Route.safeParse(c.req.param('id'));
     if (!id.success) return c.json({ error: 'not_found' }, 404);
 
-    const logger = deps.logger.child({ requestId: c.get('requestId') });
-    const userId = c.get('userId');
-    const segment = c.get('segment');
-    const caps = c.get('caps');
-    const variants = SCREEN_VARIANTS[id.data];
-    const context = { userId, segment, locale: LOCALE };
-    const variant =
-      variants.length > 1
-        ? await deps.flags.variant(`${id.data}.variant`, variants, context)
-        : variants[0];
-
-    const upstream = deps.devTools
-      ? deps.upstream.withChaos(
-          parseChaos(c.req.queries('fail') ?? [], c.req.queries('lat') ?? []),
-        )
-      : deps.upstream;
-    const screen = await deps.compose(id.data, {
-      userId,
-      offerId: c.req.query('offerId') ?? '',
-      variant,
-      upstream,
-      logger,
-    });
-    const key = [userId, segment, LOCALE, variant, caps.hash, caps.schemaVersion];
-    return send(c, downgrade(screen, caps), id.data, key);
+    const { request } = await screenRequest(c, deps, id.data);
+    const screen = await deps.compose(id.data, request);
+    return sendScreen(c, screen, id.data, request.variant);
   });
 }

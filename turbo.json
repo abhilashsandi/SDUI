@@ -50,7 +50,15 @@
         "JWT_SECRET",
         "JWT_ISSUER",
         "JWT_AUDIENCE",
-        "ENABLE_DEV_TOKEN"
+        "ENABLE_DEV_TOKEN",
+        "LLM_PROVIDER",
+        "LLM_MOCK_MODE",
+        "LLM_MODEL",
+        "GOOGLE_GENERATIVE_AI_API_KEY",
+        "LLM_TIMEOUT_MS",
+        "LLM_CACHE_TTL_SEC",
+        "METRICS_PORT",
+        "OTEL_EXPORTER_OTLP_ENDPOINT"
       ]
     }
   }

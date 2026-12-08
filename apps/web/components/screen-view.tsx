@@ -61,6 +61,11 @@ export function ScreenView(props: ScreenViewProps) {
       ) : screen ? (
         <>
           {stale && <StaleNotice retry={retry} />}
+          {props.generated && (
+            <p className="source-badge">
+              Source: <strong data-testid="screen-source">{screen.source}</strong>
+            </p>
+          )}
           <Renderer
             key={key}
             screen={screen}

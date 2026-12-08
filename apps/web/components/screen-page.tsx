@@ -13,9 +13,11 @@ import { ScreenView } from './screen-view';
 export async function ScreenPage({
   route,
   params = {},
+  generated = false,
 }: {
   route: Route;
   params?: Record<string, string>;
+  generated?: boolean;
 }) {
   const token = (await cookies()).get(TOKEN_COOKIE)?.value;
   const { bffUrl, publicBffUrl } = serverConfig();
@@ -24,6 +26,7 @@ export async function ScreenPage({
     { baseUrl: bffUrl, capsHash: caps.hash, token: () => token },
     route,
     params,
+    generated,
   ).catch((error: unknown) => {
     updateRequired = error instanceof UpdateRequiredError;
     console.error(`SSR of "${route}" failed:`, error instanceof Error ? error.message : error);
@@ -34,6 +37,7 @@ export async function ScreenPage({
     <ScreenView
       route={route}
       params={params}
+      generated={generated}
       userId={tokenSubject(token)}
       initial={initial}
       updateRequired={updateRequired}

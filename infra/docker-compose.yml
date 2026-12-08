@@ -41,12 +41,22 @@ services:
       # Local only: a known secret and the mock token issuer. Never deploy these values.
       JWT_SECRET: ${JWT_SECRET:-local-compose-only-secret-000000000}
       ENABLE_DEV_TOKEN: 'true'
+      # The mock needs no key. For Gemini, export LLM_PROVIDER=gemini and the key in your shell.
+      LLM_PROVIDER: ${LLM_PROVIDER:-mock}
+      LLM_MOCK_MODE: ${LLM_MOCK_MODE:-success}
+      LLM_MODEL: ${LLM_MODEL:-gemini-3.5-flash-lite}
+      LLM_BACKGROUND_FILL: ${LLM_BACKGROUND_FILL:-false}
+      GOOGLE_GENERATIVE_AI_API_KEY: ${GOOGLE_GENERATIVE_AI_API_KEY:-}
+      METRICS_PORT: '9464'
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
     # Edit screens.json or flags.json in apps/bff/content on the host; the next request shows it.
     volumes:
       - ../apps/bff/content:/app/content:ro
     # Published on loopback only, because the stack hands out tokens to anyone who asks.
     ports:
       - '127.0.0.1:4000:4000'
+      # Prometheus metrics, on their own port.
+      - '127.0.0.1:9464:9464'
     depends_on:
       mocks:
         condition: service_healthy

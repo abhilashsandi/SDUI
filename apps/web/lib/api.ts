@@ -57,9 +57,12 @@ export async function fetchScreen(
   client: BffClient,
   route: Route,
   params: Record<string, string> = {},
+  /** Asks for the model-arranged form of the screen. */
+  generated = false,
 ): Promise<ScreenEnvelope> {
   const query = new URLSearchParams(params).toString();
-  const path = `/v1/screens/${route}${query && `?${query}`}`;
+  const screenPath = `/v1/screens/${route}${generated ? '/generated' : ''}`;
+  const path = `${screenPath}${query && `?${query}`}`;
   const response = await request(client, path, { cache: client.cache });
   if (!response.ok) throw new BffError(response.status);
   const body: unknown = await response.json();

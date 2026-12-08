@@ -1,9 +1,11 @@
 import { existsSync } from 'node:fs';
 import { ROUTES } from '@sdui/schema';
 import { describe, expect, it, vi } from 'vitest';
+import { fetchScreen } from './api';
 import { serverConfig } from './config';
 import { createWebHandlers, type WebPlatform } from './handlers';
 import { toPath } from './routes';
+import { screenQuery } from './screen-query';
 import { isTokenFresh, readTokenCookie, tokenSubject } from './token';
 
 describe('routes', () => {
@@ -16,6 +18,19 @@ describe('routes', () => {
 
   it.each(ROUTES)('has a page for "%s"', (route) => {
     expect(existsSync(new URL(`../app/${pages[route]}`, import.meta.url))).toBe(true);
+  });
+
+  it('asks for the generated form on the demo page, saved apart from the template', async () => {
+    const fetcher = vi.fn<typeof fetch>(async () => new Response(null, { status: 500 }));
+    const bff = { baseUrl: 'http://bff.test', capsHash: 'h', token: () => undefined, fetcher };
+    await expect(fetchScreen(bff, 'home', {}, true)).rejects.toThrow('500');
+    expect(String(fetcher.mock.calls[0]?.[0])).toBe('http://bff.test/v1/screens/home/generated');
+
+    const query = { bff, userId: 'u', route: 'home' as const, params: {}, lastGood: undefined };
+    expect(screenQuery({ ...query, generated: true }).queryKey).not.toEqual(
+      screenQuery(query).queryKey,
+    );
+    expect(existsSync(new URL('../app/generated/page.tsx', import.meta.url))).toBe(true);
   });
 
   it('builds safe paths', () => {

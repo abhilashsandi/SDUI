@@ -43,4 +43,4 @@ async function issueToken() {
   }
 }
 
-export const config = { matcher: ['/', '/offers/:path*', '/profile', '/session'] };
+export const config = { matcher: ['/', '/offers/:path*', '/profile', '/generated', '/session'] };

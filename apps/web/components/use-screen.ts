@@ -11,6 +11,7 @@ import { readTokenCookie, tokenSubject } from '../lib/token';
 export interface ScreenSource {
   route: Route;
   params: Record<string, string>;
+  generated?: boolean;
   /** Whom the server rendered for. */
   userId: string | undefined;
   /** The server-rendered screen, if the server could fetch it. */
@@ -25,7 +26,7 @@ const never = () => () => {};
 
 /** The server screen, refreshed in the browser, with a last-good copy in IndexedDB. */
 export function useScreen(source: ScreenSource) {
-  const { route, params, bff } = source;
+  const { route, params, generated, bff } = source;
   // The cookie decides: a page restored from history may have been rendered for someone else.
   const userId = useSyncExternalStore(
     never,
@@ -38,7 +39,7 @@ export function useScreen(source: ScreenSource) {
 
   const [lastGood] = useState(() => createLastGood(indexedDbStorage()));
   const queryClient = useQueryClient();
-  const options = screenQuery({ bff, userId, route, params, lastGood });
+  const options = screenQuery({ bff, userId, route, params, generated, lastGood });
   const query = useQuery({
     ...options,
     enabled: !serverRefused,

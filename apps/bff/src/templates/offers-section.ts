@@ -6,7 +6,7 @@ import { node, type Section } from './node.js';
 export type OfferListCopy = Omit<ScreenContent<'offers'>['copy'], 'homeButton'>;
 
 /** Each offer is an OfferCardV2 with an OfferCard (v1) fallback for older clients. */
-function offerNodes(offer: SafeOffer, copy: OfferListCopy): [Node, Node] {
+export function offerNodes(offer: SafeOffer, copy: OfferListCopy): [Node, Node] {
   // The prefixes differ before the offer id, so no two ids can collide.
   const id = `card:${offer.id}`;
   const fallbackId = `card-v1:${offer.id}`;

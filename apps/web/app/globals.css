@@ -33,3 +33,9 @@ main {
   border: 1px solid var(--sdui-color-muted);
   border-radius: 8px;
 }
+
+.source-badge {
+  margin: var(--sdui-space-md) var(--sdui-space-lg) 0;
+  color: var(--sdui-color-muted);
+  font-size: 0.85rem;
+}

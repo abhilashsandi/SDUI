@@ -1,9 +1,10 @@
 # Server-driven UI PoC, web first
 
-A Hono BFF composes screens as JSON; clients render them. This repo is at **Phase 2 (safety and
-reversibility)**: four screens built from templates, KV content and mocked Java data,
-server-rendered by Next.js, with flagged variants, downgrade for older clients, ETags, per-section
-circuit breakers and an offline last-good screen.
+A Hono BFF composes screens as JSON; clients render them. This repo is at **Phase 3 (LLM
+screens)**: four screens built from templates, KV content and mocked Java data, server-rendered by
+Next.js, with flagged variants, downgrade for older clients, ETags, per-section circuit breakers,
+an offline last-good screen, and model-arranged home and offers screens that fall back to the
+templates.
 
 ## Architecture
 
@@ -17,6 +18,8 @@ flowchart LR
   kv[("KV + flag files")]
   caps[("caps manifests")]
   mocks["mocks<br/>offers + profile :4010"]
+  llm["LLM<br/>mock or Gemini"]
+  prom["Prometheus scraper"]
   redis[("Redis")]
 
   browser -- "HTML (SSR)" --> web
@@ -26,6 +29,8 @@ flowchart LR
   bff -- "content, flags" --> kv
   bff -- "X-SDUI-Caps lookup" --> caps
   bff -- "OpenAPI/HTTP" --> mocks
+  bff -- "segment + offers, HTTPS" --> llm
+  prom -- "GET /metrics :9464" --> bff
   bff -. "Redis (Phase 4)" .-> redis
 ```
 
@@ -49,7 +54,7 @@ flowchart BT
 | `packages/renderer-core` | Tree planning, fallback and skip rules, action dispatcher, form store, telemetry hooks. No DOM (lint enforced) |
 | `packages/renderer-web` | React DOM components, registry, `<Renderer>` and token stylesheet |
 | `packages/java-clients` | Types generated from the OpenAPI specs, plus `openapi-fetch` client factories |
-| `apps/bff` | Middleware, screen, action and preview routes, templates, section loaders, `KvStore`, `FlagProvider` and `RateLimiter` |
+| `apps/bff` | Middleware, screen, action and preview routes, templates, section loaders, `KvStore`, `CacheStore`, `FlagProvider`, `LlmProvider` and `RateLimiter` |
 | `apps/bff/content/screens.json` | Copy and section order per screen |
 | `apps/bff/content/flags.json` | Variant rollout percentages |
 | `apps/bff/caps` | One published caps manifest per client build |
@@ -83,6 +88,11 @@ The commands below are written as `pnpm`; prefix them the same way if pnpm is no
 Environment variables are listed in [.env.example](.env.example). All have defaults when
 `NODE_ENV` is `development` or `test`, which `pnpm dev` and Compose set. Anywhere else `NODE_ENV`
 counts as `production` and `JWT_SECRET` is required.
+
+### Generated screens
+
+Open <http://localhost:3000/generated>. The mock model is the default and needs no key.
+[docs/demo-phase-3.md](docs/demo-phase-3.md) covers Gemini, forced failures and metrics.
 
 ### Roll out, downgrade, degrade, go offline
 
@@ -150,5 +160,5 @@ pnpm --filter @sdui/mocks prism:profile    # :4012
 
 ## Not yet
 
-- No LLM screens (Phase 3). Redis runs in Compose only (Phase 4).
+- Redis runs in Compose only (Phase 4), so each BFF instance has its own generated-screen cache.
 - Images point at `cdn.example.com`, which serves nothing.

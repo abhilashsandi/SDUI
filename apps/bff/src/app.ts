@@ -1,4 +1,5 @@
 import { httpInstrumentationMiddleware } from '@hono/otel';
+import { metrics, type Meter } from '@opentelemetry/api';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { requestId } from 'hono/request-id';
@@ -9,13 +10,16 @@ import type { RateLimiter } from './adapters/rate-limiter.js';
 import type { JwtConfig } from './auth/jwt.js';
 import type { ManifestRegistry } from './caps/registry.js';
 import type { FlagProvider } from './flags/flag-provider.js';
+import { createSectionSource, type SectionSourceOptions } from './llm/section-source.js';
 import { createSectionLoaders } from './loaders/sections.js';
+import { createGeneratedMetrics } from './metrics.js';
 import { auth, DEV_TOKEN_PATH } from './middleware/auth.js';
 import { caps } from './middleware/caps.js';
 import { rateLimit } from './middleware/rate-limit.js';
 import { requestLog } from './middleware/request-log.js';
 import { actionRoutes } from './routes/actions.js';
 import { devTokenRoutes } from './routes/dev-token.js';
+import { generatedRoutes } from './routes/generated.js';
 import { previewRoutes } from './routes/preview.js';
 import { screenRoutes } from './routes/screens.js';
 import type { ResilienceOptions } from './resilience/section.js';
@@ -36,6 +40,10 @@ export interface AppDeps {
   jwt: JwtConfig;
   corsOrigins: string[];
   devToken: boolean;
+  /** `timeoutMs` bounds a whole generated-screen request, model call included. */
+  llm: SectionSourceOptions & { timeoutMs: number };
+  /** Defaults to the global meter. */
+  meter?: Meter;
 }
 
 export function createApp(deps: AppDeps) {
@@ -77,7 +85,17 @@ export function createApp(deps: AppDeps) {
   // Built once: the circuit breakers live as long as the instance.
   const compose = createComposer(deps.kv, createSectionLoaders(deps.resilience, logger));
   const { flags, devTools } = deps;
-  app.route('/v1/screens', screenRoutes({ compose, flags, upstream, logger, devTools }));
+  const screens = { compose, flags, upstream, logger, devTools };
+  app.route('/v1/screens', screenRoutes(screens));
+  app.route(
+    '/v1/screens',
+    generatedRoutes({
+      ...screens,
+      sectionsFor: createSectionSource(deps.llm),
+      timeoutMs: deps.llm.timeoutMs,
+      metrics: createGeneratedMetrics(deps.meter ?? metrics.getMeter('bff')),
+    }),
+  );
   app.route('/v1/actions', actionRoutes({ upstream, logger }));
   if (devTools) {
     app.route('/v1/admin/preview', previewRoutes({ compose, caps: deps.caps, upstream, logger }));
