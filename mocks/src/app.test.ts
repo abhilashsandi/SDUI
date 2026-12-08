@@ -61,6 +61,7 @@ describe('services through the generated clients', () => {
       body: { displayName: 'Ravi' },
     });
     expect(updated.data?.displayName).toBe('Ravi');
+    expect((await client.GET('/profiles/{userId}', { params })).data?.displayName).toBe('Ravi');
   });
 
   it('returns errors for unknown ids and bad bodies', async () => {

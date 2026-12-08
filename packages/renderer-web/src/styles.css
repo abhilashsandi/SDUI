@@ -1,0 +1,115 @@
+/* Design tokens as CSS variables. Screens name tokens; only this file gives them values. */
+:root {
+  --sdui-space-none: 0;
+  --sdui-space-xs: 0.25rem;
+  --sdui-space-sm: 0.5rem;
+  --sdui-space-md: 1rem;
+  --sdui-space-lg: 1.5rem;
+  --sdui-space-xl: 2.5rem;
+
+  --sdui-color-default: #1c1f26;
+  --sdui-color-muted: #59606e;
+  --sdui-color-primary: #1d4ed8;
+  --sdui-color-success: #166534;
+  --sdui-color-warning: #92400e;
+  --sdui-color-danger: #b91c1c;
+  --sdui-color-inverse: #1c1f26;
+  --sdui-color-surface: #ffffff;
+}
+
+.sdui-stack {
+  display: flex;
+}
+.sdui-text,
+.sdui-section-header > *,
+.sdui-empty > *,
+.sdui-card > *,
+.sdui-field > * {
+  margin: 0;
+}
+.sdui-text-display {
+  font-size: 1.75rem;
+}
+.sdui-text-title {
+  font-size: 1.25rem;
+}
+.sdui-text-label {
+  font-weight: 600;
+}
+.sdui-text-caption {
+  font-size: 0.85rem;
+  color: var(--sdui-color-muted);
+}
+.sdui-image {
+  display: block;
+  width: 100%;
+  object-fit: cover;
+}
+.sdui-image-square {
+  aspect-ratio: 1;
+}
+.sdui-image-wide {
+  aspect-ratio: 16 / 9;
+}
+.sdui-image-banner {
+  aspect-ratio: 3 / 1;
+}
+.sdui-button {
+  align-self: flex-start;
+  min-height: 2.75rem;
+  padding: var(--sdui-space-sm) var(--sdui-space-md);
+  border: 1px solid var(--sdui-color-primary);
+  border-radius: 0.5rem;
+  font: inherit;
+  cursor: pointer;
+}
+.sdui-button-primary {
+  background: var(--sdui-color-primary);
+  color: var(--sdui-color-surface);
+}
+.sdui-button-secondary {
+  background: var(--sdui-color-surface);
+  color: var(--sdui-color-primary);
+}
+.sdui-button-tertiary {
+  border-color: transparent;
+  background: transparent;
+  color: var(--sdui-color-primary);
+  text-decoration: underline;
+}
+.sdui-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.sdui-card,
+.sdui-empty,
+.sdui-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sdui-space-sm);
+}
+.sdui-card,
+.sdui-empty {
+  padding: var(--sdui-space-md);
+  border: 1px solid #d6d9e0;
+  border-radius: 0.75rem;
+}
+.sdui-badge {
+  align-self: flex-start;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--sdui-color-success);
+}
+.sdui-field input {
+  min-height: 2.75rem;
+  padding: 0 var(--sdui-space-sm);
+  font: inherit;
+  border: 1px solid var(--sdui-color-muted);
+  border-radius: 0.5rem;
+}
+.sdui-field input[aria-invalid='true'] {
+  border-color: var(--sdui-color-danger);
+}
+.sdui-field-error {
+  color: var(--sdui-color-danger);
+}

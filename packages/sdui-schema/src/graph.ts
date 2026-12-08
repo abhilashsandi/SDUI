@@ -31,6 +31,24 @@ function referenceIssues(root: string, elements: Record<string, GraphNode>): Gra
   return issues;
 }
 
+/**
+ * The graph is a tree: the root has no parent, and every other node is referenced at most once,
+ * whether as a child or as a fallback. Renderers can then walk it without revisiting nodes.
+ */
+function sharedNodeIssues(root: string, elements: Record<string, GraphNode>): GraphIssue[] {
+  const issues: GraphIssue[] = [];
+  const seen = new Set<string>([root]);
+  const claim = (id: string, path: (string | number)[]) => {
+    if (seen.has(id)) issues.push({ path, message: `"${id}" is referenced more than once` });
+    seen.add(id);
+  };
+  for (const [key, node] of Object.entries(elements)) {
+    node.children?.forEach((child, index) => claim(child, ['elements', key, 'children', index]));
+    if (node.fallback !== undefined) claim(node.fallback, ['elements', key, 'fallback']);
+  }
+  return issues;
+}
+
 /** Depth-first search over children and fallbacks, iterative so deep specs cannot overflow. */
 function findCycle(elements: Record<string, GraphNode>): string | undefined {
   const edges = (id: string): string[] => {
@@ -61,7 +79,7 @@ function findCycle(elements: Record<string, GraphNode>): string | undefined {
 }
 
 export function graphIssues(root: string, elements: Record<string, GraphNode>): GraphIssue[] {
-  const issues = referenceIssues(root, elements);
+  const issues = [...referenceIssues(root, elements), ...sharedNodeIssues(root, elements)];
   const cycle = findCycle(elements);
   if (cycle !== undefined) {
     issues.push({ path: ['elements', cycle], message: `cycle through "${cycle}"` });

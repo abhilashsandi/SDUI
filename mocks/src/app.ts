@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { chaos } from './chaos.js';
-import { offersRoutes, profileRoutes } from './routes.js';
+import { createProfileRoutes, offersRoutes } from './routes.js';
 
 /** Both mocked services in one app; their paths do not overlap. */
 export function createApp() {
@@ -8,6 +8,6 @@ export function createApp() {
   app.get('/healthz', (c) => c.json({ status: 'ok' }));
   app.use('*', chaos);
   app.route('/', offersRoutes);
-  app.route('/', profileRoutes);
+  app.route('/', createProfileRoutes());
   return app;
 }

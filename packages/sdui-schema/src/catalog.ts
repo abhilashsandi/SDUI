@@ -10,6 +10,9 @@ import {
 } from './tokens.js';
 import { CdnUrl } from './url.js';
 
+export const TEXT_FIELD_MAX_LENGTH = 1000;
+export const TEXT_FIELD_PATTERN_MAX_LENGTH = 200;
+
 const Label = z.string().min(1);
 const Id = z.string().min(1);
 
@@ -64,8 +67,12 @@ export const catalog = {
     value: z.string().optional(),
     placeholder: z.string().optional(),
     required: z.boolean().optional(),
-    maxLength: z.int().positive().optional(),
-    pattern: z.string().max(200).refine(isRegExp, 'must be a valid regular expression').optional(),
+    maxLength: z.int().positive().max(TEXT_FIELD_MAX_LENGTH).optional(),
+    pattern: z
+      .string()
+      .max(TEXT_FIELD_PATTERN_MAX_LENGTH)
+      .refine(isRegExp, 'must be a valid regular expression')
+      .optional(),
   }),
   OfferCard: offerCardProps,
   OfferCardV2: offerCardProps.extend({

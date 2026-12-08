@@ -1,12 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createApp } from './app.js';
-import { createLogger } from './logger.js';
-
-function setup() {
-  const lines: Record<string, unknown>[] = [];
-  const logger = createLogger('info', { write: (line) => lines.push(JSON.parse(line)) });
-  return { app: createApp({ logger }), lines };
-}
+import { setup } from './test-app.fixtures.js';
 
 describe('probes', () => {
   it.each([

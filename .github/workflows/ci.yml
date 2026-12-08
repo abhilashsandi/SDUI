@@ -34,6 +34,14 @@ jobs:
       # With CI set, Vitest fails on a missing or changed snapshot instead of writing it.
       - run: pnpm test
       - run: pnpm build
+      # The BFF will need this to know what each deployed web build can render.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: web-caps-manifest-${{ github.sha }}
+          path: apps/web/caps-manifest.json
+          if-no-files-found: error
+      - run: pnpm --filter @sdui/e2e exec playwright install --with-deps chromium
+      - run: pnpm --filter @sdui/e2e e2e
 
   docker:
     runs-on: ubuntu-latest

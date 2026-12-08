@@ -1,0 +1,24 @@
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+  color: var(--sdui-color-default);
+  background: var(--sdui-color-surface);
+}
+main {
+  max-width: 40rem;
+  margin: 0 auto;
+}
+.toast-region {
+  position: fixed;
+  inset: auto 1rem 1rem;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.toast {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border: 2px solid;
+  border-radius: 0.5rem;
+  background: var(--sdui-color-surface);
+}

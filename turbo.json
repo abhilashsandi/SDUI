@@ -6,7 +6,7 @@
     "build": {
       "dependsOn": ["^build"],
       "env": ["NEXT_OUTPUT"],
-      "outputs": ["dist/**", ".next/**", "!.next/cache/**"]
+      "outputs": ["dist/**", ".next/**", "!.next/cache/**", "caps-manifest.json"]
     },
     "lint": {
       "dependsOn": ["^build"]
@@ -27,7 +27,26 @@
       "dependsOn": ["^build"],
       "cache": false,
       "persistent": true,
-      "passThroughEnv": ["PORT", "HOST", "LOG_LEVEL", "NODE_ENV", "MOCKS_PORT", "BFF_URL"]
+      "passThroughEnv": [
+        "PORT",
+        "HOST",
+        "LOG_LEVEL",
+        "NODE_ENV",
+        "MOCKS_PORT",
+        "BFF_URL",
+        "BFF_PUBLIC_URL",
+        "KV_FILE",
+        "OFFERS_URL",
+        "PROFILE_URL",
+        "UPSTREAM_TIMEOUT_MS",
+        "CORS_ORIGINS",
+        "RATE_LIMIT_MAX",
+        "RATE_LIMIT_WINDOW_SEC",
+        "JWT_SECRET",
+        "JWT_ISSUER",
+        "JWT_AUDIENCE",
+        "ENABLE_DEV_TOKEN"
+      ]
     }
   }
 }

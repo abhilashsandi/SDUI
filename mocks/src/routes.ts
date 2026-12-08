@@ -25,15 +25,22 @@ export const offersRoutes = new Hono()
     return c.json({ offerId, userId, status: 'claimed' } satisfies Claim);
   });
 
-export const profileRoutes = new Hono()
-  .get('/profiles/:userId', (c) => {
-    const profile = profiles.find((item) => item.userId === c.req.param('userId'));
-    return profile ? c.json(profile) : notFound(c);
-  })
-  .patch('/profiles/:userId', async (c) => {
-    const profile = profiles.find((item) => item.userId === c.req.param('userId'));
-    if (!profile) return notFound(c);
-    const displayName = await stringField(c, 'displayName', 40);
-    if (!displayName) return badRequest(c);
-    return c.json({ ...profile, displayName } satisfies Profile);
-  });
+/** Updates live as long as the app does. Each app starts from the seed data. */
+export function createProfileRoutes() {
+  const stored = new Map<string, Profile>(profiles.map((item) => [item.userId, { ...item }]));
+
+  return new Hono()
+    .get('/profiles/:userId', (c) => {
+      const profile = stored.get(c.req.param('userId'));
+      return profile ? c.json(profile) : notFound(c);
+    })
+    .patch('/profiles/:userId', async (c) => {
+      const profile = stored.get(c.req.param('userId'));
+      if (!profile) return notFound(c);
+      const displayName = await stringField(c, 'displayName', 40);
+      if (!displayName) return badRequest(c);
+      const updated: Profile = { ...profile, displayName };
+      stored.set(updated.userId, updated);
+      return c.json(updated);
+    });
+}

@@ -4,14 +4,18 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "next build",
-    "dev": "next dev --port 3000",
+    "build": "node scripts/caps.mjs && next build",
+    "dev": "node scripts/caps.mjs && next dev --port 3000",
     "start": "next start --port 3000",
     "lint": "eslint .",
-    "typecheck": "next typegen && tsc --noEmit",
+    "typecheck": "node scripts/caps.mjs && next typegen && tsc --noEmit",
     "test": "vitest run"
   },
   "dependencies": {
+    "@sdui/renderer-core": "workspace:*",
+    "@sdui/renderer-web": "workspace:*",
+    "@sdui/schema": "workspace:*",
+    "@tanstack/react-query": "catalog:",
     "next": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",

@@ -1,7 +1,10 @@
 import { serve } from '@hono/node-server';
+import { createFileKvStore } from './adapters/kv-store.js';
+import { createMemoryRateLimiter } from './adapters/rate-limiter.js';
 import { createApp } from './app.js';
 import { loadEnv, type Env } from './env.js';
 import { createLogger } from './logger.js';
+import { createUpstream } from './upstream.js';
 
 function readEnv(): Env {
   try {
@@ -14,7 +17,22 @@ function readEnv(): Env {
 
 const env = readEnv();
 const logger = createLogger(env.LOG_LEVEL);
-const app = createApp({ logger });
+const app = createApp({
+  logger,
+  kv: createFileKvStore(env.KV_FILE),
+  rateLimiter: createMemoryRateLimiter({
+    max: env.RATE_LIMIT_MAX,
+    windowSec: env.RATE_LIMIT_WINDOW_SEC,
+  }),
+  upstream: createUpstream({
+    offersUrl: env.OFFERS_URL,
+    profileUrl: env.PROFILE_URL,
+    timeoutMs: env.UPSTREAM_TIMEOUT_MS,
+  }),
+  jwt: { secret: env.JWT_SECRET, issuer: env.JWT_ISSUER, audience: env.JWT_AUDIENCE },
+  corsOrigins: env.CORS_ORIGINS,
+  devToken: env.ENABLE_DEV_TOKEN,
+});
 
 serve({ fetch: app.fetch, port: env.PORT, hostname: env.HOST }, (info) => {
   logger.info({ port: info.port }, 'bff listening');

@@ -1,6 +1,7 @@
 export * from './actions.js';
 export * from './allowlists.js';
 export * from './catalog.js';
+export * from './field-errors.js';
 export { Node, NodeEvents } from './node.js';
 export * from './screen.js';
 export * from './tokens.js';

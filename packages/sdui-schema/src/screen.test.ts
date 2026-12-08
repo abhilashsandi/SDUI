@@ -48,14 +48,14 @@ describe('Screen', () => {
     expect(Screen.safeParse(screen(elements)).success).toBe(false);
   });
 
-  it('accepts one node shared by two parents', () => {
+  it('rejects one node shared by two parents (tree only)', () => {
     const elements = {
       root: stack('root', ['a', 'b']),
       a: stack('a', ['c']),
       b: stack('b', ['c']),
       c: text('c'),
     };
-    expect(Screen.safeParse(screen(elements)).success).toBe(true);
+    expect(Screen.safeParse(screen(elements)).success).toBe(false);
   });
 
   it('reports bad props with their path', () => {

@@ -1,17 +1,20 @@
-import type { Offer } from '@sdui/java-clients';
 import type { Node } from '@sdui/schema';
-import { node } from './node.js';
+import type { ScreenContent } from '../content/schema.js';
+import type { SafeOffer } from '../loaders/offers.js';
+import { node, type Section } from './node.js';
+
+export type OfferListCopy = Omit<ScreenContent<'offers'>['copy'], 'homeButton'>;
 
 /** Each offer is an OfferCardV2 with an OfferCard (v1) fallback for older clients. */
-function offerNodes(offer: Offer): [Node, Node] {
+function offerNodes(offer: SafeOffer, copy: OfferListCopy): [Node, Node] {
   // The prefixes differ before the offer id, so no two ids can collide.
   const id = `card:${offer.id}`;
   const fallbackId = `card-v1:${offer.id}`;
   const props = {
     offerId: offer.id,
     title: offer.title,
-    description: offer.description,
-    ctaLabel: 'View offer',
+    ...(offer.description && { description: offer.description }),
+    ctaLabel: copy.offerCta,
   };
   const on: Node['on'] = {
     press: { type: 'navigate', route: 'offerDetail', params: { offerId: offer.id } },
@@ -25,7 +28,9 @@ function offerNodes(offer: Offer): [Node, Node] {
         ...props,
         ...(offer.imageUrl && { imageUrl: offer.imageUrl }),
         ...(offer.badge && { badge: offer.badge }),
-        ...(offer.expiresOn && { expiresLabel: `Ends ${offer.expiresOn}` }),
+        ...(offer.expiresOn && {
+          expiresLabel: copy.offerExpires.replaceAll('{date}', () => offer.expiresOn ?? ''),
+        }),
       },
       { on, fallback: fallbackId },
     ),
@@ -33,18 +38,22 @@ function offerNodes(offer: Offer): [Node, Node] {
   ];
 }
 
-export function offersSection(offers: readonly Offer[]): { children: string[]; nodes: Node[] } {
-  const header = node('offers-header', 'SectionHeader', { title: 'Offers for you' });
+/** `offers` is undefined when the offers service could not be used. */
+export function offersSection(
+  offers: readonly SafeOffer[] | undefined,
+  copy: OfferListCopy,
+): Section {
+  const header = node('offers-header', 'SectionHeader', { title: copy.offersTitle });
 
-  if (offers.length === 0) {
+  if (!offers || offers.length === 0) {
     const empty = node('offers-empty', 'EmptyState', {
-      title: 'No offers yet',
-      message: 'Check back soon.',
+      title: offers ? copy.offersEmptyTitle : copy.offersUnavailableTitle,
+      message: offers ? copy.offersEmptyMessage : copy.offersUnavailableMessage,
     });
     return { children: [header.id, empty.id], nodes: [header, empty] };
   }
 
-  const cards = offers.map(offerNodes);
+  const cards = offers.map((offer) => offerNodes(offer, copy));
   return {
     children: [header.id, ...cards.map(([card]) => card.id)],
     nodes: [header, ...cards.flat()],

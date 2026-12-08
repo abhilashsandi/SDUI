@@ -1,48 +1,46 @@
-import type { Offer, Profile } from '@sdui/java-clients';
-import { SCHEMA_VERSION, type Screen } from '@sdui/schema';
-import { node } from './node.js';
+import type { Screen } from '@sdui/schema';
+import type { ScreenContent } from '../content/schema.js';
+import type { SafeOffer } from '../loaders/offers.js';
+import type { SafeProfile } from '../loaders/profile.js';
+import { assembleScreen, button, node, single, type Section } from './node.js';
 import { offersSection } from './offers-section.js';
 
 export interface HomeInput {
-  profile: Profile;
-  offers: readonly Offer[];
+  profile: SafeProfile | undefined;
+  offers: readonly SafeOffer[] | undefined;
 }
 
 /** Bump when the template's output changes for the same input. */
-export const HOME_TEMPLATE_REV = 'home-1';
+export const HOME_TEMPLATE_REV = 'home-2';
 
-/** Pure: the same input always gives the same screen. */
-export function buildTemplate({ profile, offers }: HomeInput): Screen {
-  const greeting = node('greeting', 'Text', {
-    text: `Welcome back, ${profile.displayName}`,
-    typography: 'title',
-  });
-  const profileButton = node(
-    'profile-button',
-    'Button',
-    { label: 'Your profile', emphasis: 'secondary' },
-    { on: { press: { type: 'navigate', route: 'profile' } } },
-  );
-  const section = offersSection(offers);
-  const root = node(
-    'root',
-    'Stack',
-    { direction: 'vertical', gap: 'md', padding: 'lg' },
-    { children: [greeting.id, ...section.children, profileButton.id] },
-  );
-
-  const elements = Object.fromEntries(
-    [root, greeting, ...section.nodes, profileButton].map((item) => [item.id, item]),
-  );
-
-  return {
-    schemaVersion: SCHEMA_VERSION,
-    screenId: 'home',
-    rev: HOME_TEMPLATE_REV,
-    source: 'template',
-    presentation: 'screen',
-    root: root.id,
-    elements,
-    maxAgeSec: 60,
+/** Pure: the same input and content always give the same screen. */
+export function buildHome(
+  { profile, offers }: HomeInput,
+  { sections, copy }: ScreenContent<'home'>,
+): Screen {
+  const build: Record<(typeof sections)[number], () => Section> = {
+    greeting: () => {
+      const text = profile
+        ? copy.greeting.replaceAll('{name}', () => profile.displayName)
+        : copy.greetingAnonymous;
+      return single(node('greeting', 'Text', { text, typography: 'display' }));
+    },
+    offers: () => {
+      const list = offersSection(offers, copy);
+      const all = button('offers-all', copy.allOffersButton, {
+        type: 'navigate',
+        route: 'offers',
+      });
+      return { children: [...list.children, all.id], nodes: [...list.nodes, all] };
+    },
+    profile: () =>
+      single(
+        button('profile-button', copy.profileButton, { type: 'navigate', route: 'profile' }),
+      ),
   };
+  return assembleScreen(
+    'home',
+    HOME_TEMPLATE_REV,
+    sections.map((name) => build[name]()),
+  );
 }

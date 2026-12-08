@@ -35,6 +35,47 @@ export default tseslint.config(
     },
   },
   {
+    // The core is shared with future native renderers, so it never touches the DOM (INV-16).
+    basePath: 'packages/renderer-core',
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['**/*.test.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            'react-dom',
+            'react-dom/*',
+            'next',
+            'next/*',
+            'jsdom',
+            '@sdui/renderer-web',
+            'node:*',
+          ],
+        },
+      ],
+      'no-restricted-globals': [
+        'error',
+        'window',
+        'document',
+        'navigator',
+        'location',
+        'history',
+        'localStorage',
+        'sessionStorage',
+        'HTMLElement',
+      ],
+      'no-restricted-syntax': [
+        'error',
+        { selector: 'ImportExpression', message: 'renderer-core uses static imports only.' },
+        {
+          selector: "CallExpression[callee.name='require']",
+          message: 'renderer-core uses static imports only.',
+        },
+      ],
+    },
+  },
+  {
     basePath: 'apps/web',
     files: ['**/*.{ts,tsx}'],
     plugins: { '@next/next': nextPlugin },

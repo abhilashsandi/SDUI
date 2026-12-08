@@ -1,8 +1,8 @@
 # Server-driven UI PoC, web first
 
-A Hono BFF composes screens as JSON; clients render them. This repo is at **Phase 0
-(foundations)**: the screen contract, mocked Java services, generated clients, a minimal BFF
-and web app, Docker Compose and CI. No screen is served or rendered yet.
+A Hono BFF composes screens as JSON; clients render them. This repo is at **Phase 1 (web render
+loop)**: four screens built from templates, KV content and mocked Java data, server-rendered by
+Next.js, with actions that reach Java only through the BFF.
 
 ## Architecture
 
@@ -10,32 +10,46 @@ Solid arrows work today. Dashed arrows arrive in the phase named.
 
 ```mermaid
 flowchart LR
-  subgraph clients [Clients]
-    web["apps/web<br/>Next.js :3000"]
-  end
+  browser["Browser"]
+  web["apps/web<br/>Next.js :3000"]
   bff["apps/bff<br/>Hono :4000"]
+  kv[("KV file")]
   mocks["mocks<br/>offers + profile :4010"]
   redis[("Redis")]
 
-  web -- "HTTP /healthz" --> bff
-  web -. "screens, actions (Phase 1)" .-> bff
-  bff -. "OpenAPI/HTTP (Phase 1)" .-> mocks
+  browser -- "HTML (SSR)" --> web
+  web -- "GET /v1/screens, Bearer" --> bff
+  browser -- "screens, actions, Bearer" --> bff
+  bff -- "content" --> kv
+  bff -- "OpenAPI/HTTP" --> mocks
   bff -. "Redis (Phase 4)" .-> redis
+```
 
-  schema["packages/sdui-schema"]
-  javaClients["packages/java-clients"]
-  schema -- "imported by" --> bff
-  javaClients -- "types imported by" --> bff
-  javaClients -- "types imported by" --> mocks
+```mermaid
+flowchart BT
+  schema["sdui-schema"]
+  core["renderer-core"]
+  rweb["renderer-web"]
+  clients["java-clients"]
+  core --> schema
+  rweb --> core
+  web["apps/web"] --> rweb
+  bff["apps/bff"] --> schema
+  bff --> clients
+  mocks --> clients
 ```
 
 | Path | What it holds |
 | --- | --- |
 | `packages/sdui-schema` | The only definition of screens, nodes, components, actions and tokens. `@sdui/schema/caps` (Node only) builds caps manifests |
+| `packages/renderer-core` | Tree planning, fallback and skip rules, action dispatcher, form store, telemetry hooks. No DOM (lint enforced) |
+| `packages/renderer-web` | React DOM components, registry, `<Renderer>` and token stylesheet |
 | `packages/java-clients` | Types generated from the OpenAPI specs, plus `openapi-fetch` client factories |
-| `apps/bff` | Env validation, request ID, logging, probes and the pure `home` template |
-| `apps/web` | Placeholder page that shows BFF health, fetched on the server |
+| `apps/bff` | Middleware, screen and action routes, templates, section loaders, `KvStore` and `RateLimiter` |
+| `apps/bff/content/screens.json` | Copy and section order per screen |
+| `apps/web` | One page per route, server-side fetch, actions mapped to the Next router |
 | `mocks` | OpenAPI 3.1 specs and a Hono app standing in for the two Java services |
+| `e2e` | The Playwright flow |
 | `infra` | Docker Compose |
 | `docs/adr` | Decisions and deviations |
 
@@ -59,7 +73,34 @@ The commands below are written as `pnpm`; prefix them the same way if pnpm is no
 | `docker compose -f infra/docker-compose.yml up --build -d --wait` | bff, mocks, redis and web in containers |
 | `docker compose -f infra/docker-compose.yml down` | Stops them |
 
-Environment variables are listed in [.env.example](.env.example). All have defaults.
+Environment variables are listed in [.env.example](.env.example). All have development defaults.
+
+### Change a screen without redeploying
+
+Edit [apps/bff/content/screens.json](apps/bff/content/screens.json) while `pnpm dev` or Compose is
+running, then reload the page. For example, change `home.copy.greeting` or reorder
+`home.sections`. An invalid entry is logged and the built-in default is served.
+
+### Call the BFF
+
+```sh
+TOKEN=$(curl -s -X POST http://localhost:4000/v1/dev/token | node -pe "JSON.parse(require('fs').readFileSync(0)).token")
+curl -H "Authorization: Bearer $TOKEN" http://localhost:4000/v1/screens/home
+curl -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"displayName":""}' http://localhost:4000/v1/actions/profile.update   # 422
+```
+
+### End-to-end test
+
+It runs the built apps on ports 3300, 4300 and 4310.
+
+```sh
+pnpm build
+pnpm --filter @sdui/e2e exec playwright install chromium   # once
+pnpm --filter @sdui/e2e e2e
+```
+
+To use an installed browser instead of downloading one, set `PW_CHANNEL=msedge` or `chrome`.
 
 ### Mock services
 
@@ -85,16 +126,15 @@ pnpm --filter @sdui/mocks prism:profile    # :4012
 2. A new version of an existing component is a new type (`OfferCardV2`), never a changed one.
    Within a `schemaVersion`, only add: new types, or new optional props.
 3. Add a valid example to `valid` in `catalog.test.ts`, plus rejection cases.
-4. Where a template uses it, give it a `fallback` node that older clients can render.
-5. Update the template's fixtures, bump its `rev`, and review the snapshot diff
+4. Add its render function to `packages/renderer-web/src/components` and register it in
+   `registry.ts` (no hooks: see ADR 014). The build derives the caps manifest from the registry.
+5. Add it to the "every catalog type" test in `Renderer.test.tsx`.
+6. Where a template uses it, give it a `fallback` node that older clients can render.
+7. Update the template's fixtures, bump its `rev`, and review the snapshot diff
    (`pnpm --filter @sdui/bff exec vitest run -u`).
-6. From Phase 1: add it to the web renderer's registry, which feeds the caps manifest.
 
-## Not in Phase 0
+## Not yet
 
-- No renderer packages (`renderer-core`, `renderer-web`). They arrive in Phase 1.
-- CI does not publish the web caps manifest: that needs the web component registry (Phase 1).
-- Redis runs in Compose only. Nothing connects to it until Phase 4.
-- No screens or actions endpoints, flags, downgrade logic or LLM.
-
-See [docs/adr/009-phase-0-scope.md](docs/adr/009-phase-0-scope.md).
+- No feature flags, capability downgrade, ETag/304, offline cache or circuit breakers (Phase 2).
+- No LLM screens (Phase 3). Redis runs in Compose only (Phase 4).
+- Images point at `cdn.example.com`, which serves nothing.

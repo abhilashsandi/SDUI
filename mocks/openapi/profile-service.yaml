@@ -43,7 +43,7 @@ paths:
               $ref: '#/components/schemas/ProfileUpdate'
       responses:
         '200':
-          description: The updated profile. The mock does not persist it.
+          description: The updated profile. The mock keeps it in memory until it restarts.
           content:
             application/json:
               schema:

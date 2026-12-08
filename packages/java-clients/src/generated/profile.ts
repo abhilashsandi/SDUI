@@ -120,7 +120,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The updated profile. The mock does not persist it. */
+            /** @description The updated profile. The mock keeps it in memory until it restarts. */
             200: {
                 headers: {
                     [name: string]: unknown;

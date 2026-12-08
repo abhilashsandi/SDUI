@@ -20,7 +20,7 @@ services:
       dockerfile: mocks/Dockerfile
     init: true
     ports:
-      - '4010:4010'
+      - '127.0.0.1:4010:4010'
     healthcheck:
       <<: *probe
       test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:4010/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
@@ -33,8 +33,18 @@ services:
     environment:
       PORT: '4000'
       LOG_LEVEL: ${LOG_LEVEL:-info}
+      OFFERS_URL: http://mocks:4010
+      PROFILE_URL: http://mocks:4010
+      CORS_ORIGINS: http://localhost:3000
+      # Local only: a known secret and the mock token issuer. Never deploy these values.
+      JWT_SECRET: ${JWT_SECRET:-local-compose-only-secret-000000000}
+      ENABLE_DEV_TOKEN: 'true'
+    # Edit apps/bff/content/screens.json on the host; the next request shows it.
+    volumes:
+      - ../apps/bff/content:/app/content:ro
+    # Published on loopback only, because the stack hands out tokens to anyone who asks.
     ports:
-      - '4000:4000'
+      - '127.0.0.1:4000:4000'
     depends_on:
       mocks:
         condition: service_healthy
@@ -51,8 +61,9 @@ services:
     init: true
     environment:
       BFF_URL: http://bff:4000
+      BFF_PUBLIC_URL: http://localhost:4000
     ports:
-      - '3000:3000'
+      - '127.0.0.1:3000:3000'
     depends_on:
       bff:
         condition: service_healthy

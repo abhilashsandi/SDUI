@@ -1,10 +1,10 @@
 import { createMiddleware } from 'hono/factory';
-import type { RequestIdVariables } from 'hono/request-id';
 import type { Logger } from 'pino';
+import type { AppEnv } from '../variables.js';
 
 /** One structured line per request, tagged with the request ID. */
 export const requestLog = (logger: Logger) =>
-  createMiddleware<{ Variables: RequestIdVariables }>(async (c, next) => {
+  createMiddleware<AppEnv>(async (c, next) => {
     const start = performance.now();
     await next();
     logger.info(

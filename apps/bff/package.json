@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "files": ["dist"],
+  "files": ["dist", "content"],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "dev": "tsx watch src/server.ts",
@@ -14,10 +14,13 @@
   },
   "dependencies": {
     "@hono/node-server": "catalog:",
+    "@hono/otel": "catalog:",
+    "@opentelemetry/api": "catalog:",
     "@sdui/java-clients": "workspace:*",
     "@sdui/schema": "workspace:*",
     "hono": "catalog:",
     "pino": "catalog:",
+    "undici": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

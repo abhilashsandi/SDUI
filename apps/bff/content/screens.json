@@ -1,0 +1,22 @@
+{
+  "home": {
+    "sections": ["greeting", "offers", "profile"],
+    "copy": {
+      "greeting": "Welcome back, {name}",
+      "offersTitle": "Offers for you",
+      "profileButton": "Your profile"
+    }
+  },
+  "offers": {
+    "sections": ["offers", "home"],
+    "copy": { "offersTitle": "All offers" }
+  },
+  "offerDetail": {
+    "sections": ["offer", "claim", "back"],
+    "copy": { "claimButton": "Claim offer" }
+  },
+  "profile": {
+    "sections": ["form", "home"],
+    "copy": { "title": "Your profile", "saveButton": "Save" }
+  }
+}

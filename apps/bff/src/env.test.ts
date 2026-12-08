@@ -5,12 +5,30 @@ import { loadEnv } from './env.js';
 
 describe('environment (INV-14)', () => {
   it('has defaults for local development', () => {
-    expect(loadEnv({})).toEqual({
+    expect(loadEnv({})).toMatchObject({
       NODE_ENV: 'development',
       HOST: '0.0.0.0',
       PORT: 4000,
       LOG_LEVEL: 'info',
+      OFFERS_URL: 'http://localhost:4010',
+      CORS_ORIGINS: ['http://localhost:3000'],
+      ENABLE_DEV_TOKEN: true,
     });
+  });
+
+  const secret = 'a-production-secret-of-32-characters';
+
+  it('requires a JWT secret and turns the dev issuer off in production', () => {
+    expect(() => loadEnv({ NODE_ENV: 'production' })).toThrow('JWT_SECRET');
+    const env = loadEnv({ NODE_ENV: 'production', JWT_SECRET: secret });
+    expect(env.ENABLE_DEV_TOKEN).toBe(false);
+    const enabled = { NODE_ENV: 'production', JWT_SECRET: secret, ENABLE_DEV_TOKEN: 'true' };
+    expect(loadEnv(enabled).ENABLE_DEV_TOKEN).toBe(true);
+  });
+
+  it('never prints a rejected value', () => {
+    expect(() => loadEnv({ JWT_SECRET: 'short-secret' })).not.toThrow(/short-secret/);
+    expect(() => loadEnv({ JWT_SECRET: 'short-secret' })).toThrow('JWT_SECRET');
   });
 
   it.each([
@@ -20,6 +38,10 @@ describe('environment (INV-14)', () => {
     ['LOG_LEVEL', 'loud'],
     ['NODE_ENV', 'staging'],
     ['HOST', ''],
+    ['OFFERS_URL', 'ftp://x'],
+    ['CORS_ORIGINS', '*'],
+    ['ENABLE_DEV_TOKEN', 'yes'],
+    ['RATE_LIMIT_MAX', '0'],
   ])('names %s when it is "%s"', (name, value) => {
     expect(() => loadEnv({ [name]: value })).toThrow(name);
   });
