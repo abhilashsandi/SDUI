@@ -12,3 +12,7 @@ test-results/
 playwright-report/
 *.stackdump
 __pycache__/
+
+# local secrets
+gemini_key.txt
+*_key.txt

@@ -1,6 +1,6 @@
 # Delivery phases
 
-Build order for [the initiative](initiative-server-driven-ui-poc.md). After each phase, stop, summarize what was built, show how to run it, list deviations, and wait for the user's go-ahead.
+Build order for [the initiative](initiative-server-driven-ui-poc.md). After each phase, verify it independently, commit, summarize what was built and any deviations, and continue.
 
 Before Phase 0, the user approves the repo tree in [stack-and-standards.md](stack-and-standards.md).
 

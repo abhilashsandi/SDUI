@@ -1,0 +1,121 @@
+openapi: 3.1.0
+info:
+  title: profile-service
+  version: 1.0.0
+  description: Stand-in contract for the Java profile service. Reached only through the BFF.
+servers:
+  - url: http://localhost:4010
+security: []
+paths:
+  /profiles/{userId}:
+    get:
+      operationId: getProfile
+      summary: Get a user profile
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+        - $ref: '#/components/parameters/Latency'
+        - $ref: '#/components/parameters/Fail'
+      responses:
+        '200':
+          description: The profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Profile'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+    patch:
+      operationId: updateProfile
+      summary: Update a user profile
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+        - $ref: '#/components/parameters/Latency'
+        - $ref: '#/components/parameters/Fail'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileUpdate'
+      responses:
+        '200':
+          description: The updated profile. The mock does not persist it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Profile'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+components:
+  parameters:
+    UserId:
+      name: userId
+      in: path
+      required: true
+      schema:
+        type: string
+      example: user-1
+    Latency:
+      name: lat
+      in: query
+      required: false
+      description: Mock only. Delays the response by this many milliseconds, up to 10000.
+      schema:
+        type: integer
+        minimum: 0
+    Fail:
+      name: fail
+      in: query
+      required: false
+      description: Mock only. 1 makes the request fail with 503.
+      schema:
+        type: string
+        enum: ['0', '1']
+  responses:
+    Problem:
+      description: The request failed
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    Profile:
+      type: object
+      additionalProperties: false
+      required: [userId, displayName, tier]
+      properties:
+        userId:
+          type: string
+          examples: [user-1]
+        displayName:
+          type: string
+          examples: [Asha]
+        tier:
+          type: string
+          enum: [standard, premium]
+    ProfileUpdate:
+      type: object
+      additionalProperties: false
+      required: [displayName]
+      properties:
+        displayName:
+          type: string
+          minLength: 1
+          maxLength: 40
+          examples: [Asha]
+    Problem:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: string
+          examples: [injected_failure]

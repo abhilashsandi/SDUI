@@ -1,0 +1,174 @@
+openapi: 3.1.0
+info:
+  title: offers-service
+  version: 1.0.0
+  description: Stand-in contract for the Java offers service. Reached only through the BFF.
+servers:
+  - url: http://localhost:4010
+security: []
+paths:
+  /offers:
+    get:
+      operationId: listOffers
+      summary: List the current offers
+      parameters:
+        - $ref: '#/components/parameters/Latency'
+        - $ref: '#/components/parameters/Fail'
+      responses:
+        '200':
+          description: The offers
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OfferList'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /offers/{offerId}:
+    get:
+      operationId: getOffer
+      summary: Get one offer
+      parameters:
+        - $ref: '#/components/parameters/OfferId'
+        - $ref: '#/components/parameters/Latency'
+        - $ref: '#/components/parameters/Fail'
+      responses:
+        '200':
+          description: The offer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Offer'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /offers/{offerId}/claim:
+    post:
+      operationId: claimOffer
+      summary: Claim an offer
+      parameters:
+        - $ref: '#/components/parameters/OfferId'
+        - $ref: '#/components/parameters/Latency'
+        - $ref: '#/components/parameters/Fail'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClaimRequest'
+      responses:
+        '200':
+          description: The claim
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Claim'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+components:
+  parameters:
+    OfferId:
+      name: offerId
+      in: path
+      required: true
+      schema:
+        type: string
+      example: offer-coffee
+    Latency:
+      name: lat
+      in: query
+      required: false
+      description: Mock only. Delays the response by this many milliseconds, up to 10000.
+      schema:
+        type: integer
+        minimum: 0
+    Fail:
+      name: fail
+      in: query
+      required: false
+      description: Mock only. 1 makes the request fail with 503.
+      schema:
+        type: string
+        enum: ['0', '1']
+  responses:
+    Problem:
+      description: The request failed
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    Offer:
+      type: object
+      additionalProperties: false
+      required: [id, title, description]
+      properties:
+        id:
+          type: string
+          examples: [offer-coffee]
+        title:
+          type: string
+          examples: [Free coffee on Fridays]
+        description:
+          type: string
+          examples: [Collect one at any partner cafe.]
+        imageUrl:
+          type: string
+          format: uri
+          examples: ['https://cdn.example.com/offers/coffee.png']
+        badge:
+          type: string
+          examples: [New]
+        expiresOn:
+          type: string
+          format: date
+          examples: ['2027-03-31']
+    OfferList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Offer'
+    ClaimRequest:
+      type: object
+      additionalProperties: false
+      required: [userId]
+      properties:
+        userId:
+          type: string
+          minLength: 1
+          maxLength: 200
+          examples: [user-1]
+    Claim:
+      type: object
+      additionalProperties: false
+      required: [offerId, userId, status]
+      properties:
+        offerId:
+          type: string
+          examples: [offer-coffee]
+        userId:
+          type: string
+          examples: [user-1]
+        status:
+          type: string
+          enum: [claimed]
+    Problem:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: string
+          examples: [injected_failure]

@@ -62,13 +62,13 @@ Product teams change web screens on the next request and roll them back instantl
 - **INV-14 — Validated boundaries:** The BFF shall validate Java responses, LLM output, action payloads, KV content and environment variables with zod.
 - **INV-15 — Invalid model output:** IF model output fails validation, THEN the BFF shall return the template screen with `source: "fallback"`.
 - **INV-16 — DOM-free core:** `packages/renderer-core` shall contain zero DOM imports, enforced by a lint rule.
-- **INV-17 — Phase gate:** The builder shall stop after each phase, report the result, and wait for the user's go-ahead.
+- **INV-17 — Phase gate:** The builder shall verify and commit each phase before starting the next, without waiting for approval.
 - **INV-18 — Token styling:** Component style props shall accept only design-token enum values.
 - **INV-19 — Growing enums:** The endpoint and route enums shall never lose or rename a value.
 
 ## Done when
 
-- Every phase check in [delivery-phases.md](delivery-phases.md) passes, and the user has accepted each phase.
+- Every phase check in [delivery-phases.md](delivery-phases.md) passes under independent verification.
 - A KV copy or section-order change appears on the next page load with no web redeploy (OKR-3).
 - The four Phase 2 demonstrations pass: variant flip, old-caps downgrade, single-section failure, and offline last-good screen (INV-6).
 - A forced model timeout returns the template within 2.6 s, and no invalid model output reaches a client (OKR-2, INV-15).
@@ -95,6 +95,7 @@ Product teams change web screens on the next request and roll them back instantl
 
 ## Notes
 
+- Decision: 2026-12-07 — User: implement all phases without approvals, in an automatic loop. Replaces the phase gate (INV-17). Per phase: plan, build, Opus 5.5 verification, fix, local commit, next phase. No push. Open product questions are decided by the builder and recorded as assumptions.
 - Decision: 2026-12-07 — The BFF targets Node containers (Kubernetes or ECS style), not Cloudflare Workers. Source: user.
 - Decision: 2026-12-07 — Google Gemini is the real LLM provider, beside the mock provider. Source: user.
 - Decision: 2026-12-07 — Phase 4 adds a Redis-backed flag provider, so all replicas see the same flag state. Resolves rule 6 against the Phase 4 list. Source: user.
