@@ -13,13 +13,18 @@
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "clients:generate": "turbo run generate --filter=@sdui/java-clients",
-    "clients:check": "turbo run drift --filter=@sdui/java-clients"
+    "clients:check": "turbo run drift --filter=@sdui/java-clients",
+    "diagrams": "node scripts/diagrams/render.mjs",
+    "diagrams:test": "node --test scripts/diagrams/diagrams.test.mjs"
   },
   "devDependencies": {
     "@eslint/js": "catalog:",
+    "@mermaid-js/mermaid-cli": "catalog:",
     "@next/eslint-plugin-next": "catalog:",
     "eslint": "catalog:",
+    "fast-xml-parser": "catalog:",
     "globals": "catalog:",
+    "puppeteer": "catalog:",
     "turbo": "catalog:",
     "typescript": "catalog:",
     "typescript-eslint": "catalog:"

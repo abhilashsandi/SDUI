@@ -10,6 +10,7 @@ catalog:
   "@eslint/js": 10.0.1
   "@hono/node-server": 2.1.11
   "@hono/otel": 1.4.1
+  "@mermaid-js/mermaid-cli": 12.2.0
   "@next/eslint-plugin-next": 16.5.0
   "@openfeature/core": 1.12.0
   "@openfeature/server-sdk": 1.23.0
@@ -30,6 +31,7 @@ catalog:
   "@types/react-dom": 19.3.0
   ai: 7.1.1
   eslint: 10.16.0
+  fast-xml-parser: 5.12.1
   cockatiel: 4.0.0
   globals: 17.15.0
   hono: 4.13.23
@@ -40,6 +42,7 @@ catalog:
   openapi-fetch: 0.17.0
   openapi-typescript: 7.13.0
   pino: 10.4.0
+  puppeteer: 25.19.0
   react: 19.3.1
   react-dom: 19.3.1
   tsx: 4.23.15
@@ -55,3 +58,5 @@ catalogMode: strict
 # Only these dependencies may run install scripts.
 allowBuilds:
   esbuild: true
+  # No browser download: the diagrams script uses an installed Edge or Chrome.
+  puppeteer: false

@@ -1,0 +1,75 @@
+%% System context, drawn from the code and the Compose files. Differences from the plan: README.md.
+%% "%% at <id> <column> <row>" places a node on the draw.io page.
+%% at browser 0 1
+%% at mobile 2 0
+%% at web 1 0
+%% at k6 1 2
+%% at lb 2 2
+%% at bff 3 1
+%% at flags 4 0
+%% at files 5 0
+%% at redis 5 1
+%% at mocks 5 2
+%% at gemini 5 3
+%% at otel 5 4
+%% at prom 3 4
+%% at cdn 0 3
+%% at keyClient 0 6
+%% at keyBff 1 6
+%% at keyData 2 6
+%% at keyBackend 3 6
+%% at keyExternal 4 6
+%% at keyPlanned 5 6
+flowchart LR
+  classDef client fill:#dbeafe,stroke:#1d4ed8,color:#111
+  classDef bffLayer fill:#dcfce7,stroke:#15803d,color:#111
+  classDef data fill:#fef3c7,stroke:#b45309,color:#111
+  classDef backend fill:#ede9fe,stroke:#6d28d9,color:#111
+  classDef external fill:#ffe4e6,stroke:#be123c,color:#111
+  classDef plain fill:#ffffff,stroke:#333333,color:#111
+  classDef planned stroke-dasharray:6 4
+
+  browser["Browser<br/>apps/web + renderer-web<br/>last-good screen in IndexedDB"]:::client
+  web["Next.js server :3000<br/>SSR + proxy.ts"]:::client
+  mobile["iOS / Android<br/>future, not built"]:::client
+  k6["k6 load test<br/>load-balanced stack only"]:::client
+  lb["HAProxy :4080<br/>load-balanced stack only"]:::data
+  bff["BFF, Hono :4000<br/>1 instance by default,<br/>2+ replicas behind HAProxy<br/>LLM mock is in-process;<br/>memory mode: cache and<br/>rate limit in-process"]:::bffLayer
+  flags["FlagProvider<br/>OpenFeature, inside the BFF"]:::bffLayer
+  files[("Files in apps/bff<br/>screens.json, flags.json<br/>caps/*.json")]:::data
+  redis[("Redis<br/>STATE_STORE=redis")]:::data
+  mocks["Mock Java services<br/>offers + profile<br/>one Hono app :4010"]:::backend
+  gemini["Google Gemini API<br/>LLM_PROVIDER=gemini"]:::external
+  otel["OTel collector<br/>NOT deployed"]:::data
+  prom["Prometheus scraper<br/>NOT deployed"]:::data
+  cdn["Image CDN<br/>cdn.example.com<br/>NOT deployed"]:::external
+
+  browser -- "HTTP GET page<br/>Cookie: sdui_token" --> web
+  browser -- "HTTP :4000 screens, actions<br/>Authorization, X-SDUI-Caps,<br/>X-SDUI-Schema, If-None-Match" --> bff
+  web -- "HTTP :4000 SSR + dev token<br/>Authorization, X-SDUI-Caps,<br/>X-SDUI-Schema" --> bff
+  mobile -. "planned: HTTP<br/>same headers" .-> bff
+  browser -. "HTTPS image GET<br/>nothing answers" .-> cdn
+  k6 -- "HTTP<br/>Authorization: Bearer" --> lb
+  lb -- "HTTP/1.1 leastconn<br/>check GET /readyz" --> bff
+  bff -- "in-process call<br/>variant(flag, user)" --> flags
+  flags -- "file read flags.json<br/>(STATE_STORE=memory)" --> files
+  flags -- "RESP HGETALL<br/>(STATE_STORE=redis)" --> redis
+  bff -- "file read<br/>content (memory), caps (always)" --> files
+  bff -- "RESP content, model cache,<br/>rate limit (redis)" --> redis
+  bff -- "HTTP/1.1 keep-alive, JSON<br/>no traceparent or X-Request-Id" --> mocks
+  bff -- "HTTPS<br/>segment + offers only" --> gemini
+  bff -. "OTLP/HTTP traces, only if<br/>OTEL_EXPORTER_OTLP_ENDPOINT" .-> otel
+  prom -. "HTTP GET :9464/metrics" .-> bff
+
+  subgraph legend["Legend (dashed = not built or not deployed)"]
+    direction TB
+    keyClient["Client layer"]:::client
+    keyBff["BFF layer"]:::bffLayer
+    keyData["Data / infra"]:::data
+    keyBackend["Backend"]:::backend
+    keyExternal["External"]:::external
+    keyPlanned["Planned / not deployed"]:::plain
+    keyClient ~~~ keyBff ~~~ keyData ~~~ keyBackend ~~~ keyExternal ~~~ keyPlanned
+  end
+
+  class mobile,otel,prom,cdn,keyPlanned planned

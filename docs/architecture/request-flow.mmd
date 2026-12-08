@@ -1,0 +1,83 @@
+%% Request flow, from apps/bff/src: app.ts, routes/screens.ts, routes/generated.ts, screens/compose.ts.
+sequenceDiagram
+  box rgb(219,234,254) Client layer
+    participant client as Browser or Next.js SSR
+  end
+  box rgb(220,252,231) BFF layer
+    participant mw as Middleware
+    participant route as Screen route
+    participant flags as FlagProvider
+    participant loaders as Section loaders
+  end
+  box rgb(254,243,199) Data / infra
+    participant state as Files, memory or Redis
+  end
+  box rgb(237,233,254) Backend
+    participant java as Mock Java services
+  end
+  box rgb(255,228,230) External
+    participant llm as LlmProvider
+  end
+  Note over client,llm: Legend: column colour = layer. Solid arrow = request or call, dashed arrow = reply. LlmProvider is the in-process mock unless LLM_PROVIDER=gemini.
+
+  Note over client,llm: 1. GET /v1/screens/:id
+  client->>mw: HTTP GET /v1/screens/:id<br/>Authorization, X-SDUI-Caps, X-SDUI-Schema, If-None-Match
+  mw->>mw: call chain: requestId, request log, OTel,<br/>secure headers, CORS
+  mw->>state: call RateLimiter.consume(user or address)
+  state-->>mw: reply: allowed (else HTTP 429, Retry-After)
+  mw->>mw: call auth: verify JWT (else HTTP 401)
+  mw->>state: file read caps/HASH.json for X-SDUI-Caps
+  state-->>mw: reply: manifest (unknown or missing: baseline)
+  mw->>route: call next()
+  route->>flags: call variant(home.variant), home only
+  flags->>state: file read, or RESP HGETALL (cached 1 s)
+  flags-->>route: reply: variant (default on any error)
+  par content
+    route->>state: call KvStore.get(screenId)
+    state-->>route: reply: copy and order (built-in default if bad)
+  and section data, Promise.allSettled
+    route->>loaders: call profile and offers loaders
+    loaders->>java: HTTP GET /profiles/:userId and /offers<br/>800 ms timeout and circuit breaker per loader
+    java-->>loaders: reply: HTTP JSON, error or nothing
+    loaders-->>route: reply: data, or undefined (section degrades)
+  end
+  route->>route: call build template, then Screen.parse
+  route->>route: call downgrade(screen, caps)
+  alt unsupported critical node, no fallback
+    route-->>client: HTTP 200 update_required<br/>Cache-Control: no-store
+  else If-None-Match equals the new ETag
+    route-->>client: HTTP 304, ETag<br/>Cache-Control: private, no-cache
+  else changed
+    route-->>client: HTTP 200 JSON, ETag, Vary<br/>Cache-Control: private, no-cache
+  end
+
+  Note over client,llm: 2. GET /v1/screens/:id/generated (home and offers only)
+  client->>mw: HTTP GET .../generated, same headers
+  mw->>route: call after the same middleware chain
+  route->>route: call AbortSignal.timeout(2500 ms),<br/>counted from here
+  route->>flags: call variant(llm.screens), and home.variant
+  par content
+    route->>state: call KvStore.get(screenId)
+  and section data
+    route->>loaders: call same loaders as above
+    loaders->>java: HTTP GET, same timeouts and breakers
+    loaders-->>route: reply: data or undefined
+  end
+  route->>route: call build template and Screen.parse<br/>(fallback ready before the model is asked)
+  alt llm.screens off, or no offers data
+    route->>route: call keep template, source fallback
+  else model screen wanted
+    route->>state: call CacheStore.get(segment-level key)
+    state-->>route: reply: cached sections or nothing
+    opt cache miss
+      route->>llm: call generate(segment, offers, signal)<br/>HTTPS to Gemini, one call per key and instance
+      alt valid answer before the deadline
+        llm-->>route: reply: sections JSON, validated with zod
+        route->>state: call CacheStore.set, TTL 300 s, not awaited
+      else timeout, provider error or invalid output
+        route->>route: call keep template, source fallback,<br/>log reason, count metric
+      end
+    end
+    route->>route: call compose(sections) and Screen.parse<br/>(skipped after a failure)
+  end
+  route-->>client: HTTP 200, 304 or update_required:<br/>downgrade and ETag as in step 1

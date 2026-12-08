@@ -1,0 +1,5 @@
+{
+  "theme": "neutral",
+  "flowchart": { "nodeSpacing": 45, "rankSpacing": 90 },
+  "sequence": { "mirrorActors": true, "messageMargin": 38, "wrap": false }
+}

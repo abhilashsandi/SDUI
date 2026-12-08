@@ -44,6 +44,11 @@ jobs:
       # With CI set, Vitest fails on a missing or changed snapshot instead of writing it.
       - run: pnpm test
       - run: pnpm build
+      # Uses the runner's installed Chrome. Fails on a Mermaid error or a bad draw.io file.
+      - run: pnpm diagrams
+      - run: pnpm diagrams:test
+      # The draw.io file is built from the .mmd sources, so a stale commit shows up here.
+      - run: git diff --exit-code -- docs/architecture/diagrams.drawio
       # The BFF knows this build from apps/bff/caps; a test fails if it is not published there.
       - uses: actions/upload-artifact@v7
         with:

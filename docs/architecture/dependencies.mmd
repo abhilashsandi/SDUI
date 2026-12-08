@@ -1,0 +1,66 @@
+%% Monorepo dependencies, from each package.json and the imports. "A --> B" means A depends on B.
+%% at mocks 0 0
+%% at bff 0 1
+%% at web 0 3
+%% at e2e 0 5
+%% at mobile 0 6
+%% at openapi 2 0
+%% at clients 1 0
+%% at rweb 1 3
+%% at core 2 5
+%% at schema 3 2
+%% at keyContract 0 8
+%% at keyClient 1 8
+%% at keyBff 2 8
+%% at keyData 3 8
+%% at keyBackend 4 8
+%% at keyExternal 5 8
+%% at keyPlanned 6 8
+flowchart LR
+  classDef contract fill:#cffafe,stroke:#0e7490,color:#111
+  classDef client fill:#dbeafe,stroke:#1d4ed8,color:#111
+  classDef bffLayer fill:#dcfce7,stroke:#15803d,color:#111
+  classDef data fill:#fef3c7,stroke:#b45309,color:#111
+  classDef backend fill:#ede9fe,stroke:#6d28d9,color:#111
+  classDef external fill:#ffe4e6,stroke:#be123c,color:#111
+  classDef plain fill:#ffffff,stroke:#333333,color:#111
+  classDef planned stroke-dasharray:6 4
+
+  web["apps/web<br/>Next.js App Router"]:::client
+  rweb["packages/renderer-web<br/>React DOM registry"]:::client
+  core["packages/renderer-core<br/>no DOM, lint enforced"]:::client
+  mobile["Native renderer<br/>future, not built"]:::client
+  bff["apps/bff<br/>Hono service"]:::bffLayer
+  clients["packages/java-clients<br/>types + openapi-fetch"]:::bffLayer
+  schema["packages/sdui-schema<br/>zod contract, caps,<br/>renderer contract suite"]:::contract
+  mocks["mocks<br/>Hono mock services"]:::backend
+  openapi["mocks/openapi<br/>OpenAPI 3.1 specs"]:::backend
+  e2e["e2e<br/>Playwright, drives the<br/>built apps over HTTP"]:::data
+
+  web -- "import<br/>+ /registry, styles.css" --> rweb
+  web -- "import" --> core
+  web -- "import + /caps" --> schema
+  rweb -- "import" --> core
+  rweb -- "import<br/>+ /contract in tests" --> schema
+  core -- "import" --> schema
+  bff -- "import + /caps" --> schema
+  bff -- "import" --> clients
+  mocks -- "import types<br/>(devDependency)" --> clients
+  clients -- "generated from<br/>(openapi-typescript)" --> openapi
+  e2e -- "import<br/>(devDependency)" --> schema
+  web -. "caps:publish writes<br/>caps/HASH.json" .-> bff
+  mobile -. "planned import" .-> core
+
+  subgraph legend["Legend (dashed box = not built; dashed arrow = not an import)"]
+    direction TB
+    keyContract["Shared contract"]:::contract
+    keyClient["Client layer"]:::client
+    keyBff["BFF layer"]:::bffLayer
+    keyData["Data / infra / tooling"]:::data
+    keyBackend["Backend"]:::backend
+    keyExternal["External (none here)"]:::external
+    keyPlanned["Planned"]:::plain
+    keyContract ~~~ keyClient ~~~ keyBff ~~~ keyData ~~~ keyBackend ~~~ keyExternal ~~~ keyPlanned
+  end
+
+  class mobile,keyPlanned planned

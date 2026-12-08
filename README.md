@@ -1,13 +1,21 @@
 # Server-driven UI PoC, web first
 
-A Hono BFF composes screens as JSON; clients render them. This repo is at **Phase 5 (mobile
-readiness, no mobile code)**: four screens built from templates, KV content and mocked Java data,
+A Hono BFF composes screens as JSON; clients render them. This repo is at **Phase 6
+(architecture diagrams)**: four screens built from templates, KV content and mocked Java data,
 server-rendered by Next.js, with flagged variants, downgrade for older clients, ETags, per-section
 circuit breakers, an offline last-good screen, model-arranged home and offers screens that fall back
 to the templates, Redis-backed shared state so that replicas can run behind a load balancer, and a
 shared behaviour suite for adding further renderers.
 
 ## Architecture
+
+As-built diagrams ([notes and differences from the plan](docs/architecture/README.md)):
+
+- [System context](docs/architecture/system-context.png)
+- [Request flow](docs/architecture/request-flow.png)
+- [Monorepo dependencies](docs/architecture/dependencies.png)
+
+The two sketches below are a quick overview.
 
 The dashed arrows apply when `STATE_STORE=redis`; the default reads the files instead. Behind a load
 balancer there are several BFF replicas (`infra/docker-compose.lb.yml`).
@@ -66,6 +74,8 @@ flowchart BT
 | `infra` | Docker Compose (single and load-balanced) and the HAProxy config |
 | `load` | The k6 script and the script that runs the whole load test |
 | `docs/adr` | Decisions and deviations |
+| `docs/architecture` | As-built diagrams: Mermaid sources, SVG, PNG and draw.io |
+| `scripts/diagrams` | Renders the diagrams and checks the draw.io file |
 
 ## Run
 
@@ -85,6 +95,7 @@ The commands below are written as `pnpm`; prefix them the same way if pnpm is no
 | `pnpm --filter @sdui/web caps:publish` | Publishes the web caps manifest to the BFF |
 | `pnpm clients:generate` | Regenerates clients after a spec change |
 | `pnpm clients:check` | Fails if the committed clients differ from the specs |
+| `npm run diagrams` | Re-renders the architecture diagrams (needs Edge or Chrome) |
 | `docker compose -f infra/docker-compose.yml up --build -d --wait` | bff, mocks, redis and web in containers |
 | `docker compose -f infra/docker-compose.yml down` | Stops them |
 | `docker compose -f infra/docker-compose.lb.yml up --build -d --wait` | 2 BFF replicas, HAProxy (:4080), Redis, mocks |
