@@ -39,3 +39,28 @@ main {
   color: var(--sdui-color-muted);
   font-size: 0.85rem;
 }
+
+.gallery {
+  padding: 0 var(--sdui-space-md);
+}
+.gallery > section {
+  margin-bottom: var(--sdui-space-xl);
+}
+.gallery-type {
+  padding-bottom: var(--sdui-space-xs);
+  border-bottom: 1px solid var(--sdui-color-muted);
+  font-family: ui-monospace, monospace;
+  font-size: 1rem;
+}
+
+.dev-panel {
+  margin: var(--sdui-space-lg) var(--sdui-space-md);
+  font-size: 0.85rem;
+}
+.dev-panel pre {
+  max-height: 24rem;
+  overflow: auto;
+  padding: var(--sdui-space-sm);
+  border: 1px solid var(--sdui-color-muted);
+  border-radius: 8px;
+}

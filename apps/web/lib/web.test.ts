@@ -110,4 +110,17 @@ describe('token cookie and config', () => {
     expect(serverConfig({}).publicBffUrl).toBe('http://localhost:4000');
     expect(() => serverConfig({ BFF_URL: 'nope' })).toThrow();
   });
+
+  it.each([
+    [undefined, false, false],
+    [undefined, true, true],
+    ['true', false, true],
+    ['false', true, false],
+  ])('SDUI_DEV_PANEL=%s in a development build=%s shows the panel: %s', (value, dev, shown) => {
+    expect(serverConfig({ SDUI_DEV_PANEL: value }, dev).devPanel).toBe(shown);
+  });
+
+  it('does not take the build kind from the run-time NODE_ENV', () => {
+    expect(serverConfig({ NODE_ENV: 'development' }, false).devPanel).toBe(false);
+  });
 });

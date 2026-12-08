@@ -1,6 +1,7 @@
 'use client';
 
 import { Renderer } from '@sdui/renderer-web';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useSyncExternalStore } from 'react';
 import type { BffClient } from '../lib/api';
@@ -14,7 +15,12 @@ import { useScreen, type ScreenSource } from './use-screen';
 export interface ScreenViewProps extends Omit<ScreenSource, 'bff'> {
   bffUrl: string;
   capsHash: string;
+  /** Decided on the server: off in a production build unless SDUI_DEV_PANEL is set. */
+  devPanel: boolean;
 }
+
+// Loaded only when it is shown, so it costs nothing where it is off.
+const DevPanel = dynamic(() => import('./dev-panel').then((module) => module.DevPanel));
 
 const never = () => () => {};
 
@@ -72,6 +78,7 @@ export function ScreenView(props: ScreenViewProps) {
             handlers={handlers}
             telemetry={consoleTelemetry}
           />
+          {props.devPanel && <DevPanel screen={screen} />}
         </>
       ) : failed ? (
         <Unavailable retry={retry} />

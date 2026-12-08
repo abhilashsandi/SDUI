@@ -48,6 +48,7 @@
         "LLM_BACKGROUND_TIMEOUT_MS",
         "BFF_URL",
         "BFF_PUBLIC_URL",
+        "SDUI_DEV_PANEL",
         "KV_FILE",
         "OFFERS_URL",
         "PROFILE_URL",

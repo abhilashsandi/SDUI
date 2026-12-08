@@ -2,7 +2,14 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
 import { test as base } from '@playwright/test';
-import { BFF_PORT, FLAGS_FILE, KV_FILE, MOCKS_PORT, WEB_PORT } from './ports.js';
+import {
+  BFF_PORT,
+  FLAGS_FILE,
+  KV_FILE,
+  MOCKS_PORT,
+  PANEL_WEB_PORT,
+  WEB_PORT,
+} from './ports.js';
 
 const url = `http://localhost:${BFF_PORT}/healthz`;
 const server = fileURLToPath(new URL('../apps/bff/dist/server.js', import.meta.url));
@@ -30,7 +37,7 @@ function createBff() {
           FLAGS_FILE,
           OFFERS_URL: mocks,
           PROFILE_URL: mocks,
-          CORS_ORIGINS: `http://localhost:${WEB_PORT}`,
+          CORS_ORIGINS: `http://localhost:${WEB_PORT},http://localhost:${PANEL_WEB_PORT}`,
           LOG_LEVEL: 'silent',
           // No metrics port, so a running stack cannot clash with the test.
           METRICS_PORT: '0',

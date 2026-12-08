@@ -11,6 +11,10 @@
     "./caps": {
       "types": "./dist/caps.d.ts",
       "default": "./dist/caps.js"
+    },
+    "./contract": {
+      "types": "./dist/contract/index.d.ts",
+      "default": "./dist/contract/index.js"
     }
   },
   "files": ["dist"],

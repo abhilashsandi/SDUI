@@ -20,7 +20,7 @@ export async function ScreenPage({
   generated?: boolean;
 }) {
   const token = (await cookies()).get(TOKEN_COOKIE)?.value;
-  const { bffUrl, publicBffUrl } = serverConfig();
+  const { bffUrl, publicBffUrl, devPanel } = serverConfig();
   let updateRequired = false;
   const initial = await fetchScreen(
     { baseUrl: bffUrl, capsHash: caps.hash, token: () => token },
@@ -44,6 +44,7 @@ export async function ScreenPage({
       fetchedAt={initial ? Date.now() : 0}
       bffUrl={publicBffUrl}
       capsHash={caps.hash}
+      devPanel={devPanel}
     />
   );
 }

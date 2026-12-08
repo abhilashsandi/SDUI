@@ -1,10 +1,11 @@
 # Server-driven UI PoC, web first
 
-A Hono BFF composes screens as JSON; clients render them. This repo is at **Phase 4 (scale
-readiness)**: four screens built from templates, KV content and mocked Java data, server-rendered by
-Next.js, with flagged variants, downgrade for older clients, ETags, per-section circuit breakers,
-an offline last-good screen, model-arranged home and offers screens that fall back to the
-templates, and Redis-backed shared state so that replicas can run behind a load balancer.
+A Hono BFF composes screens as JSON; clients render them. This repo is at **Phase 5 (mobile
+readiness, no mobile code)**: four screens built from templates, KV content and mocked Java data,
+server-rendered by Next.js, with flagged variants, downgrade for older clients, ETags, per-section
+circuit breakers, an offline last-good screen, model-arranged home and offers screens that fall back
+to the templates, Redis-backed shared state so that replicas can run behind a load balancer, and a
+shared behaviour suite for adding further renderers.
 
 ## Architecture
 
@@ -51,7 +52,7 @@ flowchart BT
 
 | Path | What it holds |
 | --- | --- |
-| `packages/sdui-schema` | The only definition of screens, nodes, components, actions and tokens. `@sdui/schema/caps` (Node only) builds caps manifests |
+| `packages/sdui-schema` | The only definition of screens, nodes, components, actions and tokens. `@sdui/schema/caps` (Node only) builds caps manifests; `@sdui/schema/contract` is the renderer contract suite |
 | `packages/renderer-core` | Tree planning, fallback and skip rules, action dispatcher, form store, telemetry hooks. No DOM (lint enforced) |
 | `packages/renderer-web` | React DOM components, registry, `<Renderer>` and token stylesheet |
 | `packages/java-clients` | Types generated from the OpenAPI specs, plus `openapi-fetch` client factories |
@@ -119,6 +120,15 @@ docker stop sdui-test-redis
 
 [docs/scaling.md](docs/scaling.md) covers scaling, SLOs and model cost.
 
+### Gallery, developer panel and a second renderer
+
+<http://localhost:3000/gallery> shows every catalog type, and needs no BFF. Under `pnpm dev`, a
+developer panel below each screen shows its raw JSON, `rev` and `source`; a production build shows
+it only with `SDUI_DEV_PANEL=true`.
+
+[docs/adding-a-renderer.md](docs/adding-a-renderer.md) explains how a React Native/Expo renderer
+plugs into `renderer-core` and runs the renderer contract suite (ADR 025).
+
 ### Generated screens
 
 Open <http://localhost:3000/generated>. The mock model is the default and needs no key.
@@ -183,7 +193,9 @@ pnpm --filter @sdui/mocks prism:profile    # :4012
    `registry.ts` (no hooks: see ADR 014). The build derives the caps manifest from the registry.
    Publish it with `pnpm --filter @sdui/web caps:publish` and commit the new file in
    `apps/bff/caps`; keep the old ones (ADR 016). Never add it to the baseline.
-5. Add it to the "every catalog type" test in `Renderer.test.tsx`.
+5. Add its contract fixture in `packages/sdui-schema/src/contract/type-cases.ts` and its gallery
+   examples in `apps/web/lib/gallery.ts` (neither compiles without them), and add it to the "every
+   catalog type" test in `Renderer.test.tsx`.
 6. Where a template uses it, give it a `fallback` node that older clients can render.
 7. Update the template's fixtures, bump its `rev`, and review the snapshot diff
    (`pnpm --filter @sdui/bff exec vitest run -u`).

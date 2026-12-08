@@ -3,6 +3,8 @@ import { join } from 'node:path';
 
 /* Own ports, so a running `pnpm dev` or Compose stack is neither used nor disturbed. */
 export const WEB_PORT = 3300;
+/** The same web build, started with the developer panel turned on. */
+export const PANEL_WEB_PORT = 3301;
 export const BFF_PORT = 4300;
 export const MOCKS_PORT = 4310;
 
