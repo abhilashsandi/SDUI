@@ -37,6 +37,8 @@ export const contentSchemas = {
     /** `{name}` is replaced on the server. */
     greeting: copy('Welcome back, {name}'),
     greetingAnonymous: copy('Welcome back'),
+    /** Shown by variant `b` only. */
+    greetingSubtitle: copy('Here is what is new for you'),
     ...offerList,
     allOffersButton: copy('See all offers'),
     profileButton: copy('Your profile'),

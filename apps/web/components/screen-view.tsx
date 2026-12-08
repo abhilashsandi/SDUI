@@ -1,22 +1,17 @@
 'use client';
 
 import { Renderer } from '@sdui/renderer-web';
-import type { Route, ScreenEnvelope } from '@sdui/schema';
-import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useSyncExternalStore } from 'react';
-import { fetchScreen, type BffClient } from '../lib/api';
+import type { BffClient } from '../lib/api';
 import { createWebHandlers } from '../lib/handlers';
 import { consoleAnalytics, consoleTelemetry } from '../lib/telemetry';
 import { readTokenCookie } from '../lib/token';
+import { StaleNotice, Unavailable, UpdatePrompt } from './screen-notices';
 import { useToast } from './toaster';
+import { useScreen, type ScreenSource } from './use-screen';
 
-export interface ScreenViewProps {
-  route: Route;
-  params: Record<string, string>;
-  /** The server-rendered screen, if the server could fetch it. */
-  initial: ScreenEnvelope | undefined;
-  fetchedAt: number;
+export interface ScreenViewProps extends Omit<ScreenSource, 'bff'> {
   bffUrl: string;
   capsHash: string;
 }
@@ -24,7 +19,6 @@ export interface ScreenViewProps {
 const never = () => () => {};
 
 export function ScreenView(props: ScreenViewProps) {
-  const { route, params, initial, fetchedAt } = props;
   const router = useRouter();
   const toast = useToast();
   // False in server HTML and during hydration: controls do not respond until then.
@@ -37,20 +31,12 @@ export function ScreenView(props: ScreenViewProps) {
   const bff: BffClient = {
     baseUrl: props.bffUrl,
     capsHash: props.capsHash,
+    cache: 'no-cache',
     token: () => readTokenCookie(document.cookie),
     renewToken: async () => void (await fetch('/session?renew=1', { cache: 'no-store' })),
   };
-
-  const query = useQuery({
-    queryKey: ['screen', route, params],
-    queryFn: () => fetchScreen(bff, route, params),
-    initialData: initial,
-    initialDataUpdatedAt: fetchedAt,
-    staleTime: ({ state }) => (state.data?.maxAgeSec ?? 0) * 1000,
-    // Dropped on leaving, so each visit starts from the screen the server just rendered.
-    gcTime: 0,
-    retry: 1,
-  });
+  const { key, screen, updateRequired, stale, failed, refetch } = useScreen({ ...props, bff });
+  const retry = () => void refetch();
 
   const handlers = createWebHandlers({
     router,
@@ -62,7 +48,7 @@ export function ScreenView(props: ScreenViewProps) {
     },
     open: (...args) => window.open(...args),
     reload: async () => {
-      await query.refetch();
+      await refetch();
       // Also discards the router's cached copies of other pages.
       router.refresh();
     },
@@ -70,20 +56,20 @@ export function ScreenView(props: ScreenViewProps) {
 
   return (
     <main data-interactive={interactive}>
-      {query.data ? (
-        <Renderer
-          key={JSON.stringify([route, params])}
-          screen={query.data}
-          handlers={handlers}
-          telemetry={consoleTelemetry}
-        />
-      ) : query.isError ? (
-        <div role="alert">
-          <p>This screen is unavailable right now.</p>
-          <button type="button" onClick={() => void query.refetch()}>
-            Try again
-          </button>
-        </div>
+      {updateRequired ? (
+        <UpdatePrompt />
+      ) : screen ? (
+        <>
+          {stale && <StaleNotice retry={retry} />}
+          <Renderer
+            key={key}
+            screen={screen}
+            handlers={handlers}
+            telemetry={consoleTelemetry}
+          />
+        </>
+      ) : failed ? (
+        <Unavailable retry={retry} />
       ) : (
         <p role="status">Loading</p>
       )}

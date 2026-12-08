@@ -10,11 +10,12 @@ export const auth = (config: JwtConfig) =>
     // The issuer is where tokens come from; it answers 404 when disabled.
     if (c.req.path === DEV_TOKEN_PATH) return next();
     const token = bearerToken(c);
-    const userId = token ? await verifyToken(config, token) : undefined;
-    if (!userId) {
+    const identity = token ? await verifyToken(config, token) : undefined;
+    if (!identity) {
       c.header('WWW-Authenticate', 'Bearer');
       return c.json({ error: 'unauthorized' }, 401);
     }
-    c.set('userId', userId);
+    c.set('userId', identity.userId);
+    c.set('segment', identity.segment);
     return next();
   });

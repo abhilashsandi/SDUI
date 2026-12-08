@@ -2,7 +2,10 @@ import { serve } from '@hono/node-server';
 import { createFileKvStore } from './adapters/kv-store.js';
 import { createMemoryRateLimiter } from './adapters/rate-limiter.js';
 import { createApp } from './app.js';
+import { createFileManifestRegistry } from './caps/registry.js';
 import { loadEnv, type Env } from './env.js';
+import { createFlagProvider } from './flags/flag-provider.js';
+import { createJsonFileProvider } from './flags/json-file-provider.js';
 import { createLogger } from './logger.js';
 import { createUpstream } from './upstream.js';
 
@@ -20,6 +23,14 @@ const logger = createLogger(env.LOG_LEVEL);
 const app = createApp({
   logger,
   kv: createFileKvStore(env.KV_FILE),
+  flags: createFlagProvider(createJsonFileProvider(env.FLAGS_FILE), logger),
+  caps: createFileManifestRegistry(env.CAPS_DIR, logger),
+  resilience: {
+    timeoutMs: env.SECTION_TIMEOUT_MS,
+    failureThreshold: env.BREAKER_FAILURES,
+    resetMs: env.BREAKER_RESET_MS,
+  },
+  devTools: env.DEV_TOOLS,
   rateLimiter: createMemoryRateLimiter({
     max: env.RATE_LIMIT_MAX,
     windowSec: env.RATE_LIMIT_WINDOW_SEC,

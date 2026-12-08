@@ -31,6 +31,8 @@ services:
       dockerfile: apps/bff/Dockerfile
     init: true
     environment:
+      # Local only: turns on the dev tools (preview, fault injection, tokens for any user).
+      NODE_ENV: development
       PORT: '4000'
       LOG_LEVEL: ${LOG_LEVEL:-info}
       OFFERS_URL: http://mocks:4010
@@ -39,7 +41,7 @@ services:
       # Local only: a known secret and the mock token issuer. Never deploy these values.
       JWT_SECRET: ${JWT_SECRET:-local-compose-only-secret-000000000}
       ENABLE_DEV_TOKEN: 'true'
-    # Edit apps/bff/content/screens.json on the host; the next request shows it.
+    # Edit screens.json or flags.json in apps/bff/content on the host; the next request shows it.
     volumes:
       - ../apps/bff/content:/app/content:ro
     # Published on loopback only, because the stack hands out tokens to anyone who asks.

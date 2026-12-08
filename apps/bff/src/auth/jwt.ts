@@ -1,7 +1,16 @@
 import { sign, verify } from 'hono/jwt';
+import { z } from 'zod';
 import { SafeId } from '../ids.js';
 
 export const TOKEN_TTL_SEC = 3600;
+
+export const Segment = z.enum(['new', 'returning']);
+export type Segment = z.infer<typeof Segment>;
+
+export interface Identity {
+  userId: string;
+  segment: Segment;
+}
 
 export interface JwtConfig {
   secret: string;
@@ -10,11 +19,17 @@ export interface JwtConfig {
 }
 
 /** The local mock issuer. A real identity provider replaces it. */
-export function issueToken(config: JwtConfig, userId: string, now = Date.now()): Promise<string> {
+export function issueToken(
+  config: JwtConfig,
+  userId: string,
+  now = Date.now(),
+  segment?: Segment,
+): Promise<string> {
   const iat = Math.floor(now / 1000);
   return sign(
     {
       sub: userId,
+      ...(segment && { segment }),
       iss: config.issuer,
       aud: config.audience,
       iat,
@@ -25,8 +40,8 @@ export function issueToken(config: JwtConfig, userId: string, now = Date.now()):
   );
 }
 
-/** The user id, or undefined if the token is not acceptable. */
-export async function verifyToken(config: JwtConfig, token: string): Promise<string | undefined> {
+/** Who the token is for, or undefined if it is not acceptable. */
+export async function verifyToken(config: JwtConfig, token: string): Promise<Identity | undefined> {
   try {
     const payload = await verify(token, config.secret, {
       alg: 'HS256',
@@ -35,7 +50,10 @@ export async function verifyToken(config: JwtConfig, token: string): Promise<str
     });
     // `verify` checks `exp` only when present; a token must expire.
     if (typeof payload.exp !== 'number') return undefined;
-    return SafeId.safeParse(payload.sub).data;
+    const userId = SafeId.safeParse(payload.sub).data;
+    // A missing or unknown segment is not a reason to refuse the user.
+    const segment = Segment.catch('returning').parse(payload.segment);
+    return userId === undefined ? undefined : { userId, segment };
   } catch {
     return undefined;
   }

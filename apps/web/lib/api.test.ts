@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { BffError, callEndpoint, fetchScreen, type BffClient } from './api';
+import {
+  BffError,
+  callEndpoint,
+  fetchScreen,
+  UpdateRequiredError,
+  type BffClient,
+} from './api';
 
 const screen = {
   schemaVersion: 1,
@@ -35,6 +41,13 @@ describe('fetchScreen', () => {
     await expect(fetchScreen(client(new Response(null, { status: 500 })).bff, 'home')).rejects
       .toBeInstanceOf(BffError);
     await expect(fetchScreen(client(Response.json({})).bff, 'home')).rejects.toThrow();
+  });
+
+  it('reports update_required as an error, never as a screen', async () => {
+    const body = { schemaVersion: 1, status: 'update_required', screenId: 'home' };
+    await expect(fetchScreen(client(Response.json(body)).bff, 'home')).rejects.toBeInstanceOf(
+      UpdateRequiredError,
+    );
   });
 
   it('renews the token once after a 401', async () => {

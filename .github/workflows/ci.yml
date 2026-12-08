@@ -34,7 +34,7 @@ jobs:
       # With CI set, Vitest fails on a missing or changed snapshot instead of writing it.
       - run: pnpm test
       - run: pnpm build
-      # The BFF will need this to know what each deployed web build can render.
+      # The BFF knows this build from apps/bff/caps; a test fails if it is not published there.
       - uses: actions/upload-artifact@v7
         with:
           name: web-caps-manifest-${{ github.sha }}

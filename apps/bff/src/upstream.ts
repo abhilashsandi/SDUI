@@ -27,15 +27,44 @@ export function createPooledFetcher(): Fetcher {
   };
 }
 
-export function createUpstream(options: UpstreamOptions) {
-  const send = options.fetcher ?? createPooledFetcher();
-  const fetch: Fetcher = (request) =>
-    send(new Request(request, { signal: AbortSignal.timeout(options.timeoutMs) }));
+export type ServiceName = 'offers' | 'profile';
 
-  return {
-    offers: createOffersClient({ baseUrl: options.offersUrl, fetch }),
-    profile: createProfileClient({ baseUrl: options.profileUrl, fetch }),
+/** `?fail=1` and `?lat=<ms>` for the mock services. Used only by the dev tools. */
+export type Chaos = Partial<Record<ServiceName, { fail?: boolean; latencyMs?: number }>>;
+
+function withChaos(send: Fetcher, chaos: Chaos[ServiceName]): Fetcher {
+  if (!chaos) return send;
+  return (request) => {
+    const url = new URL(request.url);
+    if (chaos.fail) url.searchParams.set('fail', '1');
+    if (chaos.latencyMs !== undefined) url.searchParams.set('lat', String(chaos.latencyMs));
+    return send(new Request(url, request));
   };
 }
 
-export type Upstream = ReturnType<typeof createUpstream>;
+export function createUpstream(options: UpstreamOptions) {
+  const send = options.fetcher ?? createPooledFetcher();
+  // The upper bound for every call; section loaders pass a signal that may fire sooner.
+  const timed: Fetcher = (request) => {
+    const limit = AbortSignal.timeout(options.timeoutMs);
+    return send(new Request(request, { signal: AbortSignal.any([request.signal, limit]) }));
+  };
+
+  function clients(chaos: Chaos) {
+    return {
+      offers: createOffersClient({
+        baseUrl: options.offersUrl,
+        fetch: withChaos(timed, chaos.offers),
+      }),
+      profile: createProfileClient({
+        baseUrl: options.profileUrl,
+        fetch: withChaos(timed, chaos.profile),
+      }),
+    };
+  }
+
+  return { ...clients({}), withChaos: clients };
+}
+
+export type ChaosUpstream = ReturnType<typeof createUpstream>;
+export type Upstream = Pick<ChaosUpstream, ServiceName>;

@@ -65,36 +65,29 @@ export function sanitizeOffers(items: readonly unknown[], logger: Logger): SafeO
   return [...offers.values()].slice(0, MAX_OFFERS);
 }
 
-/** Undefined means the service could not be used; the section says so. */
-export async function loadOffers(
+/** Throws when the service cannot be used; the section policy handles that. */
+export async function fetchOffers(
   upstream: Upstream,
   logger: Logger,
-): Promise<SafeOffer[] | undefined> {
-  try {
-    const { data, response } = await upstream.offers.GET('/offers');
-    if (!response.ok) throw new Error(`offers-service answered ${response.status}`);
-    return sanitizeOffers(OfferList.parse(data).items, logger);
-  } catch (err) {
-    logger.error({ err }, 'could not load offers');
-    return undefined;
-  }
+  signal: AbortSignal,
+): Promise<SafeOffer[]> {
+  const { data, response } = await upstream.offers.GET('/offers', { signal });
+  if (!response.ok) throw new Error(`offers-service answered ${response.status}`);
+  return sanitizeOffers(OfferList.parse(data).items, logger);
 }
 
-export async function loadOffer(
+/** `offerId` must already be a safe id. A missing offer is an answer, not a failure. */
+export async function fetchOffer(
   upstream: Upstream,
   offerId: string,
   logger: Logger,
+  signal: AbortSignal,
 ): Promise<SafeOffer | 'not_found' | undefined> {
-  if (!SafeId.safeParse(offerId).success) return 'not_found';
-  try {
-    const { data, response } = await upstream.offers.GET('/offers/{offerId}', {
-      params: { path: { offerId } },
-    });
-    if (response.status === 404) return 'not_found';
-    if (!response.ok) throw new Error(`offers-service answered ${response.status}`);
-    return sanitizeOffer(data, logger);
-  } catch (err) {
-    logger.error({ err, offerId }, 'could not load the offer');
-    return undefined;
-  }
+  const { data, response } = await upstream.offers.GET('/offers/{offerId}', {
+    params: { path: { offerId } },
+    signal,
+  });
+  if (response.status === 404) return 'not_found';
+  if (!response.ok) throw new Error(`offers-service answered ${response.status}`);
+  return sanitizeOffer(data, logger);
 }

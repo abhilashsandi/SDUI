@@ -1,7 +1,7 @@
 import { sign } from 'hono/jwt';
 import { describe, expect, it } from 'vitest';
 import { createMemoryRateLimiter } from '../adapters/rate-limiter.js';
-import { issueToken } from '../auth/jwt.js';
+import { issueToken, verifyToken } from '../auth/jwt.js';
 import { jwt, setup } from '../test-app.fixtures.js';
 
 const bearer = (token: string) => ({ headers: { authorization: `Bearer ${token}` } });
@@ -37,6 +37,19 @@ describe('auth', () => {
     const response = await app.request('/v1/dev/token', { method: 'POST' });
     const { token } = (await response.json()) as { token: string };
     expect((await app.request('/v1/screens/home', bearer(token))).status).toBe(200);
+  });
+
+  it('issues a token for any user only with the dev tools', async () => {
+    const subject = async (devTools: boolean) => {
+      const { app } = setup({ devTools });
+      const response = await app.request('/v1/dev/token?user=user-9&segment=new', {
+        method: 'POST',
+      });
+      const { token } = (await response.json()) as { token: string };
+      return verifyToken(jwt, token);
+    };
+    expect(await subject(true)).toEqual({ userId: 'user-9', segment: 'new' });
+    expect(await subject(false)).toEqual({ userId: 'user-1', segment: 'returning' });
   });
 
   it('has no issuer when it is disabled', async () => {

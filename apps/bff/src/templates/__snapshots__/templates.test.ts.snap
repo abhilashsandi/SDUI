@@ -81,6 +81,87 @@ exports[`templates > home: no offers is a valid screen 1`] = `
 }
 `;
 
+exports[`templates > home: no offers, variant b is a valid screen 1`] = `
+{
+  "elements": {
+    "greeting": {
+      "id": "greeting",
+      "props": {
+        "subtitle": "Here is what is new for you",
+        "title": "Welcome back, Asha",
+      },
+      "type": "SectionHeader",
+    },
+    "offers-all": {
+      "id": "offers-all",
+      "on": {
+        "press": {
+          "route": "offers",
+          "type": "navigate",
+        },
+      },
+      "props": {
+        "emphasis": "primary",
+        "label": "See all offers",
+      },
+      "type": "Button",
+    },
+    "offers-empty": {
+      "id": "offers-empty",
+      "props": {
+        "message": "Check back soon.",
+        "title": "No offers yet",
+      },
+      "type": "EmptyState",
+    },
+    "offers-header": {
+      "id": "offers-header",
+      "props": {
+        "title": "Offers for you",
+      },
+      "type": "SectionHeader",
+    },
+    "profile-button": {
+      "id": "profile-button",
+      "on": {
+        "press": {
+          "route": "profile",
+          "type": "navigate",
+        },
+      },
+      "props": {
+        "emphasis": "secondary",
+        "label": "Your profile",
+      },
+      "type": "Button",
+    },
+    "root": {
+      "children": [
+        "greeting",
+        "offers-header",
+        "offers-all",
+        "offers-empty",
+        "profile-button",
+      ],
+      "id": "root",
+      "props": {
+        "direction": "vertical",
+        "gap": "md",
+        "padding": "lg",
+      },
+      "type": "Stack",
+    },
+  },
+  "maxAgeSec": 60,
+  "presentation": "screen",
+  "rev": "home-2-b",
+  "root": "root",
+  "schemaVersion": 1,
+  "screenId": "home",
+  "source": "template",
+}
+`;
+
 exports[`templates > home: offers with every field is a valid screen 1`] = `
 {
   "elements": {
@@ -189,6 +270,121 @@ exports[`templates > home: offers with every field is a valid screen 1`] = `
   "maxAgeSec": 60,
   "presentation": "screen",
   "rev": "home-2",
+  "root": "root",
+  "schemaVersion": 1,
+  "screenId": "home",
+  "source": "template",
+}
+`;
+
+exports[`templates > home: offers with every field, variant b is a valid screen 1`] = `
+{
+  "elements": {
+    "card-v1:offer-coffee": {
+      "id": "card-v1:offer-coffee",
+      "on": {
+        "press": {
+          "params": {
+            "offerId": "offer-coffee",
+          },
+          "route": "offerDetail",
+          "type": "navigate",
+        },
+      },
+      "props": {
+        "ctaLabel": "View offer",
+        "description": "Collect one at any partner cafe.",
+        "offerId": "offer-coffee",
+        "title": "Free coffee on Fridays",
+      },
+      "type": "OfferCard",
+    },
+    "card:offer-coffee": {
+      "fallback": "card-v1:offer-coffee",
+      "id": "card:offer-coffee",
+      "on": {
+        "press": {
+          "params": {
+            "offerId": "offer-coffee",
+          },
+          "route": "offerDetail",
+          "type": "navigate",
+        },
+      },
+      "props": {
+        "badge": "New",
+        "ctaLabel": "View offer",
+        "description": "Collect one at any partner cafe.",
+        "expiresLabel": "Ends 2027-03-31",
+        "imageUrl": "https://cdn.example.com/offers/coffee.png",
+        "offerId": "offer-coffee",
+        "title": "Free coffee on Fridays",
+      },
+      "type": "OfferCardV2",
+    },
+    "greeting": {
+      "id": "greeting",
+      "props": {
+        "subtitle": "Here is what is new for you",
+        "title": "Welcome back, Asha",
+      },
+      "type": "SectionHeader",
+    },
+    "offers-all": {
+      "id": "offers-all",
+      "on": {
+        "press": {
+          "route": "offers",
+          "type": "navigate",
+        },
+      },
+      "props": {
+        "emphasis": "primary",
+        "label": "See all offers",
+      },
+      "type": "Button",
+    },
+    "offers-header": {
+      "id": "offers-header",
+      "props": {
+        "title": "Offers for you",
+      },
+      "type": "SectionHeader",
+    },
+    "profile-button": {
+      "id": "profile-button",
+      "on": {
+        "press": {
+          "route": "profile",
+          "type": "navigate",
+        },
+      },
+      "props": {
+        "emphasis": "secondary",
+        "label": "Your profile",
+      },
+      "type": "Button",
+    },
+    "root": {
+      "children": [
+        "greeting",
+        "offers-header",
+        "offers-all",
+        "card:offer-coffee",
+        "profile-button",
+      ],
+      "id": "root",
+      "props": {
+        "direction": "vertical",
+        "gap": "md",
+        "padding": "lg",
+      },
+      "type": "Stack",
+    },
+  },
+  "maxAgeSec": 60,
+  "presentation": "screen",
+  "rev": "home-2-b",
   "root": "root",
   "schemaVersion": 1,
   "screenId": "home",
@@ -346,6 +542,156 @@ exports[`templates > home: offers with only required fields is a valid screen 1`
 }
 `;
 
+exports[`templates > home: offers with only required fields, variant b is a valid screen 1`] = `
+{
+  "elements": {
+    "card-v1:offer-books": {
+      "id": "card-v1:offer-books",
+      "on": {
+        "press": {
+          "params": {
+            "offerId": "offer-books",
+          },
+          "route": "offerDetail",
+          "type": "navigate",
+        },
+      },
+      "props": {
+        "ctaLabel": "View offer",
+        "offerId": "offer-books",
+        "title": "10% off books",
+      },
+      "type": "OfferCard",
+    },
+    "card-v1:offer-films": {
+      "id": "card-v1:offer-films",
+      "on": {
+        "press": {
+          "params": {
+            "offerId": "offer-films",
+          },
+          "route": "offerDetail",
+          "type": "navigate",
+        },
+      },
+      "props": {
+        "ctaLabel": "View offer",
+        "description": "Every Tuesday.",
+        "offerId": "offer-films",
+        "title": "Two films for one",
+      },
+      "type": "OfferCard",
+    },
+    "card:offer-books": {
+      "fallback": "card-v1:offer-books",
+      "id": "card:offer-books",
+      "on": {
+        "press": {
+          "params": {
+            "offerId": "offer-books",
+          },
+          "route": "offerDetail",
+          "type": "navigate",
+        },
+      },
+      "props": {
+        "ctaLabel": "View offer",
+        "offerId": "offer-books",
+        "title": "10% off books",
+      },
+      "type": "OfferCardV2",
+    },
+    "card:offer-films": {
+      "fallback": "card-v1:offer-films",
+      "id": "card:offer-films",
+      "on": {
+        "press": {
+          "params": {
+            "offerId": "offer-films",
+          },
+          "route": "offerDetail",
+          "type": "navigate",
+        },
+      },
+      "props": {
+        "ctaLabel": "View offer",
+        "description": "Every Tuesday.",
+        "offerId": "offer-films",
+        "title": "Two films for one",
+      },
+      "type": "OfferCardV2",
+    },
+    "greeting": {
+      "id": "greeting",
+      "props": {
+        "subtitle": "Here is what is new for you",
+        "title": "Welcome back, Asha",
+      },
+      "type": "SectionHeader",
+    },
+    "offers-all": {
+      "id": "offers-all",
+      "on": {
+        "press": {
+          "route": "offers",
+          "type": "navigate",
+        },
+      },
+      "props": {
+        "emphasis": "primary",
+        "label": "See all offers",
+      },
+      "type": "Button",
+    },
+    "offers-header": {
+      "id": "offers-header",
+      "props": {
+        "title": "Offers for you",
+      },
+      "type": "SectionHeader",
+    },
+    "profile-button": {
+      "id": "profile-button",
+      "on": {
+        "press": {
+          "route": "profile",
+          "type": "navigate",
+        },
+      },
+      "props": {
+        "emphasis": "secondary",
+        "label": "Your profile",
+      },
+      "type": "Button",
+    },
+    "root": {
+      "children": [
+        "greeting",
+        "offers-header",
+        "offers-all",
+        "card:offer-books",
+        "card:offer-films",
+        "profile-button",
+      ],
+      "id": "root",
+      "props": {
+        "direction": "vertical",
+        "gap": "md",
+        "padding": "lg",
+      },
+      "type": "Stack",
+    },
+  },
+  "maxAgeSec": 60,
+  "presentation": "screen",
+  "rev": "home-2-b",
+  "root": "root",
+  "schemaVersion": 1,
+  "screenId": "home",
+  "source": "template",
+}
+`;
+
 exports[`templates > home: services down is a valid screen 1`] = `
 {
   "elements": {
@@ -420,6 +766,87 @@ exports[`templates > home: services down is a valid screen 1`] = `
   "maxAgeSec": 60,
   "presentation": "screen",
   "rev": "home-2",
+  "root": "root",
+  "schemaVersion": 1,
+  "screenId": "home",
+  "source": "template",
+}
+`;
+
+exports[`templates > home: services down, variant b is a valid screen 1`] = `
+{
+  "elements": {
+    "greeting": {
+      "id": "greeting",
+      "props": {
+        "subtitle": "Here is what is new for you",
+        "title": "Welcome back",
+      },
+      "type": "SectionHeader",
+    },
+    "offers-all": {
+      "id": "offers-all",
+      "on": {
+        "press": {
+          "route": "offers",
+          "type": "navigate",
+        },
+      },
+      "props": {
+        "emphasis": "primary",
+        "label": "See all offers",
+      },
+      "type": "Button",
+    },
+    "offers-empty": {
+      "id": "offers-empty",
+      "props": {
+        "message": "Please try again shortly.",
+        "title": "Offers are unavailable",
+      },
+      "type": "EmptyState",
+    },
+    "offers-header": {
+      "id": "offers-header",
+      "props": {
+        "title": "Offers for you",
+      },
+      "type": "SectionHeader",
+    },
+    "profile-button": {
+      "id": "profile-button",
+      "on": {
+        "press": {
+          "route": "profile",
+          "type": "navigate",
+        },
+      },
+      "props": {
+        "emphasis": "secondary",
+        "label": "Your profile",
+      },
+      "type": "Button",
+    },
+    "root": {
+      "children": [
+        "greeting",
+        "offers-header",
+        "offers-all",
+        "offers-empty",
+        "profile-button",
+      ],
+      "id": "root",
+      "props": {
+        "direction": "vertical",
+        "gap": "md",
+        "padding": "lg",
+      },
+      "type": "Stack",
+    },
+  },
+  "maxAgeSec": 60,
+  "presentation": "screen",
+  "rev": "home-2-b",
   "root": "root",
   "schemaVersion": 1,
   "screenId": "home",
@@ -1030,6 +1457,7 @@ exports[`templates > profile: loaded is a valid screen 1`] = `
       "type": "Button",
     },
     "profile-name": {
+      "critical": true,
       "id": "profile-name",
       "on": {
         "submit": {
@@ -1066,6 +1494,7 @@ exports[`templates > profile: loaded is a valid screen 1`] = `
       "type": "TextField",
     },
     "profile-save": {
+      "critical": true,
       "id": "profile-save",
       "on": {
         "press": {
@@ -1123,7 +1552,7 @@ exports[`templates > profile: loaded is a valid screen 1`] = `
   },
   "maxAgeSec": 60,
   "presentation": "screen",
-  "rev": "profile-1",
+  "rev": "profile-2",
   "root": "root",
   "schemaVersion": 1,
   "screenId": "profile",
@@ -1181,7 +1610,7 @@ exports[`templates > profile: service down is a valid screen 1`] = `
   },
   "maxAgeSec": 60,
   "presentation": "screen",
-  "rev": "profile-1",
+  "rev": "profile-2",
   "root": "root",
   "schemaVersion": 1,
   "screenId": "profile",

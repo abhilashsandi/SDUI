@@ -1,7 +1,7 @@
 import { Screen } from '@sdui/schema';
 import { describe, expect, it } from 'vitest';
 import { defaultContent } from '../content/load.js';
-import { buildHome } from './home.js';
+import { buildHome, HOME_VARIANTS, type HomeInput } from './home.js';
 import { buildOfferDetail } from './offer-detail.js';
 import { buildOffers } from './offers.js';
 import { buildProfile } from './profile.js';
@@ -12,11 +12,25 @@ const offers = defaultContent('offers');
 const detail = defaultContent('offerDetail');
 const account = defaultContent('profile');
 
+const homeFixtures: Record<string, HomeInput> = {
+  'offers with every field': { profile, offers: [fullOffer] },
+  'offers with only required fields': { profile, offers: bareOffers },
+  'no offers': { profile, offers: [] },
+  'services down': { profile: undefined, offers: undefined },
+};
+
+/** Every home fixture in every variant. The other templates have one variant. */
+const homeCases = Object.fromEntries(
+  Object.entries(homeFixtures).flatMap(([name, input]) =>
+    HOME_VARIANTS.map((variant) => [
+      variant === 'a' ? `home: ${name}` : `home: ${name}, variant ${variant}`,
+      () => buildHome(input, home, variant),
+    ]),
+  ),
+);
+
 const cases: Record<string, () => Screen> = {
-  'home: offers with every field': () => buildHome({ profile, offers: [fullOffer] }, home),
-  'home: offers with only required fields': () => buildHome({ profile, offers: bareOffers }, home),
-  'home: no offers': () => buildHome({ profile, offers: [] }, home),
-  'home: services down': () => buildHome({ profile: undefined, offers: undefined }, home),
+  ...homeCases,
   'offers: some offers': () => buildOffers({ offers: [fullOffer, ...bareOffers] }, offers),
   'offers: no offers': () => buildOffers({ offers: [] }, offers),
   'offers: service down': () => buildOffers({ offers: undefined }, offers),

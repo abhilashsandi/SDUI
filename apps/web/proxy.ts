@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
 import { serverConfig } from './lib/config';
-import { isTokenFresh, TOKEN_COOKIE } from './lib/token';
+import { isTokenFresh, LAST_GOOD_MAX_AGE_SEC, TOKEN_COOKIE } from './lib/token';
 
 const Issued = z.object({ token: z.string().min(1), expiresInSec: z.number().positive() });
 
@@ -23,7 +23,9 @@ export async function proxy(request: NextRequest) {
     path: '/',
     sameSite: 'strict',
     secure: request.nextUrl.protocol === 'https:',
-    maxAge: Math.max(issued.expiresInSec - 60, 1),
+    // Outlives the token on purpose: with the BFF down, it still says whose saved screens to
+    // show. A stale token is replaced here, and the BFF refuses it anyway.
+    maxAge: Math.max(issued.expiresInSec, LAST_GOOD_MAX_AGE_SEC),
   });
   return response;
 }

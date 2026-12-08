@@ -13,25 +13,42 @@ export interface HomeInput {
 /** Bump when the template's output changes for the same input. */
 export const HOME_TEMPLATE_REV = 'home-2';
 
+/**
+ * `a` is the control. `b` heads the greeting with a subtitle and puts a prominent
+ * "all offers" button above the cards. Section order still comes from the content.
+ */
+export const HOME_VARIANTS = ['a', 'b'] as const;
+export type HomeVariant = (typeof HOME_VARIANTS)[number];
+
 /** Pure: the same input and content always give the same screen. */
 export function buildHome(
   { profile, offers }: HomeInput,
   { sections, copy }: ScreenContent<'home'>,
+  variant: HomeVariant = 'a',
 ): Screen {
   const build: Record<(typeof sections)[number], () => Section> = {
     greeting: () => {
       const text = profile
         ? copy.greeting.replaceAll('{name}', () => profile.displayName)
         : copy.greetingAnonymous;
-      return single(node('greeting', 'Text', { text, typography: 'display' }));
+      return single(
+        variant === 'b'
+          ? node('greeting', 'SectionHeader', { title: text, subtitle: copy.greetingSubtitle })
+          : node('greeting', 'Text', { text, typography: 'display' }),
+      );
     },
     offers: () => {
       const list = offersSection(offers, copy);
-      const all = button('offers-all', copy.allOffersButton, {
-        type: 'navigate',
-        route: 'offers',
-      });
-      return { children: [...list.children, all.id], nodes: [...list.nodes, all] };
+      const all = button(
+        'offers-all',
+        copy.allOffersButton,
+        { type: 'navigate', route: 'offers' },
+        variant === 'b' ? 'primary' : 'secondary',
+      );
+      const [header = all.id, ...rest] = list.children;
+      const children =
+        variant === 'b' ? [header, all.id, ...rest] : [...list.children, all.id];
+      return { children, nodes: [...list.nodes, all] };
     },
     profile: () =>
       single(
@@ -40,7 +57,7 @@ export function buildHome(
   };
   return assembleScreen(
     'home',
-    HOME_TEMPLATE_REV,
+    variant === 'a' ? HOME_TEMPLATE_REV : `${HOME_TEMPLATE_REV}-${variant}`,
     sections.map((name) => build[name]()),
   );
 }

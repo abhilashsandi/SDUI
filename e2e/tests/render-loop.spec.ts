@@ -1,5 +1,5 @@
 import { readFileSync, writeFileSync } from 'node:fs';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../fixtures.js';
 import { KV_FILE } from '../ports.js';
 
 /** Controls respond only once React has taken over the server HTML. */

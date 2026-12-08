@@ -16,7 +16,7 @@ export function bearerToken(c: Context): string | undefined {
  */
 export async function rateLimitKey(c: Context, jwt: JwtConfig): Promise<string> {
   const token = bearerToken(c);
-  const userId = token ? await verifyToken(jwt, token) : undefined;
+  const userId = token ? (await verifyToken(jwt, token))?.userId : undefined;
   if (userId) return `user:${userId}`;
   try {
     return `address:${getConnInfo(c).remote.address ?? 'unknown'}`;

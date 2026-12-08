@@ -195,12 +195,21 @@ catalogs:
     '@next/eslint-plugin-next':
       specifier: 16.5.0
       version: 16.5.0
+    '@openfeature/core':
+      specifier: 1.12.0
+      version: 1.12.0
+    '@openfeature/server-sdk':
+      specifier: 1.23.0
+      version: 1.23.0
     '@opentelemetry/api':
       specifier: 1.10.0
       version: 1.10.0
     '@playwright/test':
       specifier: 1.65.2
       version: 1.65.2
+    '@tanstack/query-persist-client-core':
+      specifier: 5.108.5
+      version: 5.108.5
     '@tanstack/react-query':
       specifier: 5.108.5
       version: 5.108.5
@@ -219,6 +228,9 @@ catalogs:
     '@types/react-dom':
       specifier: 19.3.0
       version: 19.3.0
+    cockatiel:
+      specifier: 4.0.0
+      version: 4.0.0
     eslint:
       specifier: 10.16.0
       version: 10.16.0
@@ -228,6 +240,9 @@ catalogs:
     hono:
       specifier: 4.13.23
       version: 4.13.23
+    idb-keyval:
+      specifier: 6.3.0
+      version: 6.3.0
     jsdom:
       specifier: 31.0.1
       version: 31.0.1
@@ -305,6 +320,12 @@ importers:
       '@hono/otel':
         specifier: 'catalog:'
         version: 1.4.1(hono@4.13.23)
+      '@openfeature/core':
+        specifier: 'catalog:'
+        version: 1.12.0
+      '@openfeature/server-sdk':
+        specifier: 'catalog:'
+        version: 1.23.0(@openfeature/core@1.12.0)
       '@opentelemetry/api':
         specifier: 'catalog:'
         version: 1.10.0
@@ -314,6 +335,9 @@ importers:
       '@sdui/schema':
         specifier: workspace:*
         version: link:../../packages/sdui-schema
+      cockatiel:
+        specifier: 'catalog:'
+        version: 4.0.0
       hono:
         specifier: 'catalog:'
         version: 4.13.23
@@ -351,9 +375,15 @@ importers:
       '@sdui/schema':
         specifier: workspace:*
         version: link:../../packages/sdui-schema
+      '@tanstack/query-persist-client-core':
+        specifier: 'catalog:'
+        version: 5.108.5
       '@tanstack/react-query':
         specifier: 'catalog:'
         version: 5.108.5(@types/react@19.3.3)(react@19.3.1)
+      idb-keyval:
+        specifier: 'catalog:'
+        version: 6.3.0
       next:
         specifier: 'catalog:'
         version: 16.5.0(@opentelemetry/api@1.10.0)(@playwright/test@1.65.2)(@types/node@26.6.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -1096,6 +1126,15 @@ packages:
     resolution: {integrity: sha512-oGB+UxlgWcgQkgwo8GcEGwemoTFt3FIO9ababBmaGwXIoBKZ+GTy0pP185beGg7Llih/NSHSV2XAs1lnznocSg==}
     engines: {node: '>= 8'}
 
+  '@openfeature/core@1.12.0':
+    resolution: {integrity: sha512-7PCPzyd1OC19begz30+CRknFB0ChtyaZUhk7YWrk+Bov1fpVw0HYkTXtoxxsvPfDZB9P9WsT7uixN+Z8f9+bcA==}
+
+  '@openfeature/server-sdk@1.23.0':
+    resolution: {integrity: sha512-JWeLvltJIV0AFgOfbw7hK9b9Rw/5wWq+RMhCIU9sJtAqarxr8hSPglG+JAGGhYdElAz3Qwe9W3ApWyPNkQEyqg==}
+    engines: {node: '>=20'}
+    peerDependencies:
+      '@openfeature/core': ^1.12.0
+
   '@opentelemetry/api@1.10.0':
     resolution: {integrity: sha512-lMkyes8iHrG+mk6WH7X70MdCLI2RS0FwNBY1PyQ8UemaijE2m5mv5A0Niy3HtbYTFrgkUEQjFMXmSAk2hQDuPQ==}
     engines: {node: '>=8.0.0'}
@@ -1234,6 +1273,9 @@ packages:
 
   '@tanstack/query-core@5.108.5':
     resolution: {integrity: sha512-jdRxvdXnM+BnmwRtKUjeSeML/Tqi/Nwe4tzMe9OtnQAZNGDe3fi2W2OeC3Tj1v77o5BtOEJQgjMKXVz+OOxKFQ==}
+
+  '@tanstack/query-persist-client-core@5.108.5':
+    resolution: {integrity: sha512-9XxjTpgZJRlE2+eeW3OX9c7Dq51bW0Ak2KXGvVjj20q1V6juSJzwloW4E6g4hz8NInwf1CD5caXPDxI3/H/Cjw==}
 
   '@tanstack/react-query@5.108.5':
     resolution: {integrity: sha512-LdEDnALG7eaWKJ0qkkdU9RsT7DCsy4p4yepOsGbXETfiwI/mXQej3kwuFBQNDN5iJSC8gpmJB+JBI7nhCPooeg==}
@@ -1487,6 +1529,10 @@ packages:
   client-only@0.0.1:
     resolution: {integrity: sha512-IV3Ou0jSMzZrd3pZ48nLkT9DA7Ag1pnPzaiQhpW7c3RbcqqzvzzVu+L8gfqMp/8IM2MQtSiqaCxrrcfu8I8rMA==}
 
+  cockatiel@4.0.0:
+    resolution: {integrity: sha512-XpUZJnogsd03BGB19T9sv7Xb8SwvD8JddZV2Tlp0LNspopZ6Idv24ZwCl8vAGJ6JwODZ0zLRYVj3NWvmRcUDqA==}
+    engines: {node: '>=22'}
+
   colorette@1.4.0:
     resolution: {integrity: sha512-Y2oEozpomLn7Q3HFP7dpww7AtMJplbM9lGZP6RDfHqmbeRjiwRg4n6VM6j4KLmRke85uWEI7JqF17f3pqdRA0g==}
 
@@ -1672,6 +1718,9 @@ packages:
   https-proxy-agent@7.0.6:
     resolution: {integrity: sha512-vK9P5/iUfdl95AI+JVyUuIcVtd4ofvtrOr3HNtM2yxC9bnMbEdp3x01OhQNnjb8IJYi38VlTE3mBXwcfvywuSw==}
     engines: {node: '>= 14'}
+
+  idb-keyval@6.3.0:
+    resolution: {integrity: sha512-um+2dgAWmYsu615EXpWVwSmapJhON0G43t3Ka/EVaohzPQXSMqKEqeDK/oIW3Ow+BXaF2PvSc+oBTFp793A5Ow==}
 
   ignore@5.3.2:
     resolution: {integrity: sha512-hsBTNUqQTDwkWtcdYI2i06Y/nUBEsNEDJKjWdigLvegy8kDuJAS8uRlpkkcQpyEXL0Z/pjDy5HBmMjRCJ2gq+g==}
@@ -2721,6 +2770,12 @@ snapshots:
       '@nodelib/fs.scandir': 2.1.5
       fastq: 1.20.3
 
+  '@openfeature/core@1.12.0': {}
+
+  '@openfeature/server-sdk@1.23.0(@openfeature/core@1.12.0)':
+    dependencies:
+      '@openfeature/core': 1.12.0
+
   '@opentelemetry/api@1.10.0': {}
 
   '@opentelemetry/semantic-conventions@1.45.0': {}
@@ -2811,6 +2866,10 @@ snapshots:
   '@swc/helpers@0.5.24': {}
 
   '@tanstack/query-core@5.108.5': {}
+
+  '@tanstack/query-persist-client-core@5.108.5':
+    dependencies:
+      '@tanstack/query-core': 5.108.5
 
   '@tanstack/react-query@5.108.5(@types/react@19.3.3)(react@19.3.1)':
     dependencies:
@@ -3064,6 +3123,8 @@ snapshots:
 
   client-only@0.0.1: {}
 
+  cockatiel@4.0.0: {}
+
   colorette@1.4.0: {}
 
   cross-spawn@7.1.2:
@@ -3280,6 +3341,8 @@ snapshots:
       debug: 4.4.3(supports-color@10.2.2)
     transitivePeerDependencies:
       - supports-color
+
+  idb-keyval@6.3.0: {}
 
   ignore@5.3.2: {}
 

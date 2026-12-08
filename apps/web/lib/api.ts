@@ -3,6 +3,7 @@ import {
   FieldErrorsResponse,
   SCHEMA_VERSION,
   ScreenEnvelope,
+  UpdateRequired,
   type Endpoint,
   type Route,
 } from '@sdui/schema';
@@ -14,6 +15,8 @@ export interface BffClient {
   /** Gets a new token after a 401. Absent on the server, which cannot store one. */
   renewToken?(): Promise<void>;
   fetcher?: typeof fetch;
+  /** `no-cache` lets a browser revalidate with the ETag. Defaults to `no-store`. */
+  cache?: RequestCache;
 }
 
 export class BffError extends Error {
@@ -22,12 +25,19 @@ export class BffError extends Error {
   }
 }
 
+/** This build is too old to show the screen. Never a screen, so never saved as one. */
+export class UpdateRequiredError extends Error {
+  constructor() {
+    super('this app needs an update');
+  }
+}
+
 async function request(client: BffClient, path: string, init: RequestInit): Promise<Response> {
   const send = () => {
     const token = client.token();
     return (client.fetcher ?? fetch)(new URL(path, client.baseUrl), {
       ...init,
-      cache: 'no-store',
+      cache: init.cache ?? 'no-store',
       signal: AbortSignal.timeout(5000),
       headers: {
         ...init.headers,
@@ -50,9 +60,11 @@ export async function fetchScreen(
 ): Promise<ScreenEnvelope> {
   const query = new URLSearchParams(params).toString();
   const path = `/v1/screens/${route}${query && `?${query}`}`;
-  const response = await request(client, path, {});
+  const response = await request(client, path, { cache: client.cache });
   if (!response.ok) throw new BffError(response.status);
-  return ScreenEnvelope.parse(await response.json());
+  const body: unknown = await response.json();
+  if (UpdateRequired.safeParse(body).success) throw new UpdateRequiredError();
+  return ScreenEnvelope.parse(body);
 }
 
 export async function callEndpoint(

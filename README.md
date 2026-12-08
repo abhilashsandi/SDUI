@@ -1,8 +1,9 @@
 # Server-driven UI PoC, web first
 
-A Hono BFF composes screens as JSON; clients render them. This repo is at **Phase 1 (web render
-loop)**: four screens built from templates, KV content and mocked Java data, server-rendered by
-Next.js, with actions that reach Java only through the BFF.
+A Hono BFF composes screens as JSON; clients render them. This repo is at **Phase 2 (safety and
+reversibility)**: four screens built from templates, KV content and mocked Java data,
+server-rendered by Next.js, with flagged variants, downgrade for older clients, ETags, per-section
+circuit breakers and an offline last-good screen.
 
 ## Architecture
 
@@ -13,14 +14,17 @@ flowchart LR
   browser["Browser"]
   web["apps/web<br/>Next.js :3000"]
   bff["apps/bff<br/>Hono :4000"]
-  kv[("KV file")]
+  kv[("KV + flag files")]
+  caps[("caps manifests")]
   mocks["mocks<br/>offers + profile :4010"]
   redis[("Redis")]
 
   browser -- "HTML (SSR)" --> web
   web -- "GET /v1/screens, Bearer" --> bff
   browser -- "screens, actions, Bearer" --> bff
-  bff -- "content" --> kv
+  browser -- "IndexedDB (last-good)" --> browser
+  bff -- "content, flags" --> kv
+  bff -- "X-SDUI-Caps lookup" --> caps
   bff -- "OpenAPI/HTTP" --> mocks
   bff -. "Redis (Phase 4)" .-> redis
 ```
@@ -45,8 +49,10 @@ flowchart BT
 | `packages/renderer-core` | Tree planning, fallback and skip rules, action dispatcher, form store, telemetry hooks. No DOM (lint enforced) |
 | `packages/renderer-web` | React DOM components, registry, `<Renderer>` and token stylesheet |
 | `packages/java-clients` | Types generated from the OpenAPI specs, plus `openapi-fetch` client factories |
-| `apps/bff` | Middleware, screen and action routes, templates, section loaders, `KvStore` and `RateLimiter` |
+| `apps/bff` | Middleware, screen, action and preview routes, templates, section loaders, `KvStore`, `FlagProvider` and `RateLimiter` |
 | `apps/bff/content/screens.json` | Copy and section order per screen |
+| `apps/bff/content/flags.json` | Variant rollout percentages |
+| `apps/bff/caps` | One published caps manifest per client build |
 | `apps/web` | One page per route, server-side fetch, actions mapped to the Next router |
 | `mocks` | OpenAPI 3.1 specs and a Hono app standing in for the two Java services |
 | `e2e` | The Playwright flow |
@@ -68,12 +74,19 @@ The commands below are written as `pnpm`; prefix them the same way if pnpm is no
 | --- | --- |
 | `pnpm dev` | Runs everything in watch mode |
 | `pnpm build` / `lint` / `typecheck` / `test` | The CI checks |
+| `pnpm --filter @sdui/web caps:publish` | Publishes the web caps manifest to the BFF |
 | `pnpm clients:generate` | Regenerates clients after a spec change |
 | `pnpm clients:check` | Fails if the committed clients differ from the specs |
 | `docker compose -f infra/docker-compose.yml up --build -d --wait` | bff, mocks, redis and web in containers |
 | `docker compose -f infra/docker-compose.yml down` | Stops them |
 
-Environment variables are listed in [.env.example](.env.example). All have development defaults.
+Environment variables are listed in [.env.example](.env.example). All have defaults when
+`NODE_ENV` is `development` or `test`, which `pnpm dev` and Compose set. Anywhere else `NODE_ENV`
+counts as `production` and `JWT_SECRET` is required.
+
+### Roll out, downgrade, degrade, go offline
+
+[docs/demo-phase-2.md](docs/demo-phase-2.md) walks through the four Phase 2 demonstrations.
 
 ### Change a screen without redeploying
 
@@ -85,7 +98,7 @@ running, then reload the page. For example, change `home.copy.greeting` or reord
 
 ```sh
 TOKEN=$(curl -s -X POST http://localhost:4000/v1/dev/token | node -pe "JSON.parse(require('fs').readFileSync(0)).token")
-curl -H "Authorization: Bearer $TOKEN" http://localhost:4000/v1/screens/home
+curl -H "Authorization: Bearer $TOKEN" http://localhost:4000/v1/screens/home   # no caps: v1 cards
 curl -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
   -d '{"displayName":""}' http://localhost:4000/v1/actions/profile.update   # 422
 ```
@@ -128,6 +141,8 @@ pnpm --filter @sdui/mocks prism:profile    # :4012
 3. Add a valid example to `valid` in `catalog.test.ts`, plus rejection cases.
 4. Add its render function to `packages/renderer-web/src/components` and register it in
    `registry.ts` (no hooks: see ADR 014). The build derives the caps manifest from the registry.
+   Publish it with `pnpm --filter @sdui/web caps:publish` and commit the new file in
+   `apps/bff/caps`; keep the old ones (ADR 016). Never add it to the baseline.
 5. Add it to the "every catalog type" test in `Renderer.test.tsx`.
 6. Where a template uses it, give it a `fallback` node that older clients can render.
 7. Update the template's fixtures, bump its `rev`, and review the snapshot diff
@@ -135,6 +150,5 @@ pnpm --filter @sdui/mocks prism:profile    # :4012
 
 ## Not yet
 
-- No feature flags, capability downgrade, ETag/304, offline cache or circuit breakers (Phase 2).
 - No LLM screens (Phase 3). Redis runs in Compose only (Phase 4).
 - Images point at `cdn.example.com`, which serves nothing.

@@ -3,7 +3,7 @@ import type { ScreenContent } from '../content/schema.js';
 import { DISPLAY_NAME_MAX, type SafeProfile } from '../loaders/profile.js';
 import { assembleScreen, button, node, single, type Section } from './node.js';
 
-export const PROFILE_TEMPLATE_REV = 'profile-1';
+export const PROFILE_TEMPLATE_REV = 'profile-2';
 
 export function buildProfile(
   { profile }: { profile: SafeProfile | undefined },
@@ -37,9 +37,10 @@ export function buildProfile(
         required: true,
         maxLength: DISPLAY_NAME_MAX,
       },
-      { on: { submit: save } },
+      // A client that cannot show the form must ask for an update (INV-7).
+      { on: { submit: save }, critical: true },
     );
-    const submit = button('profile-save', copy.saveButton, save, 'primary');
+    const submit = { ...button('profile-save', copy.saveButton, save, 'primary'), critical: true };
     return { children: [header.id, name.id, submit.id], nodes: [header, name, submit] };
   };
 

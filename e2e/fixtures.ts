@@ -1,0 +1,64 @@
+import { spawn, type ChildProcess } from 'node:child_process';
+import { once } from 'node:events';
+import { fileURLToPath } from 'node:url';
+import { test as base } from '@playwright/test';
+import { BFF_PORT, FLAGS_FILE, KV_FILE, MOCKS_PORT, WEB_PORT } from './ports.js';
+
+const url = `http://localhost:${BFF_PORT}/healthz`;
+const server = fileURLToPath(new URL('../apps/bff/dist/server.js', import.meta.url));
+const answers = () =>
+  fetch(url).then(
+    (response) => response.ok,
+    () => false,
+  );
+
+/** The BFF is run here, not by `webServer`, so that a test can take it offline. */
+function createBff() {
+  let child: ChildProcess | undefined;
+  return {
+    async start() {
+      if (child) return;
+      if (await answers()) throw new Error(`port ${BFF_PORT} is already in use`);
+      const mocks = `http://localhost:${MOCKS_PORT}`;
+      child = spawn(process.execPath, [server], {
+        stdio: 'inherit',
+        env: {
+          ...process.env,
+          NODE_ENV: 'development',
+          PORT: String(BFF_PORT),
+          KV_FILE,
+          FLAGS_FILE,
+          OFFERS_URL: mocks,
+          PROFILE_URL: mocks,
+          CORS_ORIGINS: `http://localhost:${WEB_PORT}`,
+          LOG_LEVEL: 'silent',
+        },
+      });
+      for (let tries = 0; !(await answers()); tries += 1) {
+        if (tries > 100 || child.exitCode !== null) throw new Error('the BFF did not start');
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+    },
+    async stop() {
+      if (!child) return;
+      const exited = child.exitCode === null ? once(child, 'exit') : undefined;
+      child.kill();
+      await exited;
+      child = undefined;
+    },
+  };
+}
+
+export const test = base.extend<object, { bff: ReturnType<typeof createBff> }>({
+  bff: [
+    // eslint-disable-next-line no-empty-pattern
+    async ({}, use) => {
+      const bff = createBff();
+      await bff.start();
+      await use(bff);
+      await bff.stop();
+    },
+    { scope: 'worker', auto: true },
+  ],
+});
+export { expect, type Page } from '@playwright/test';

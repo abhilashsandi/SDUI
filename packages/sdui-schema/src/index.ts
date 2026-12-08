@@ -5,6 +5,7 @@ export * from './field-errors.js';
 export { Node, NodeEvents } from './node.js';
 export * from './screen.js';
 export * from './tokens.js';
+export * from './update-required.js';
 export * from './url.js';
 export * from './validate-props.js';
 export * from './version.js';

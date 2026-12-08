@@ -9,13 +9,16 @@
     "start": "next start --port 3000",
     "lint": "eslint .",
     "typecheck": "node scripts/caps.mjs && next typegen && tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "caps:publish": "node scripts/caps.mjs --publish"
   },
   "dependencies": {
     "@sdui/renderer-core": "workspace:*",
     "@sdui/renderer-web": "workspace:*",
     "@sdui/schema": "workspace:*",
+    "@tanstack/query-persist-client-core": "catalog:",
     "@tanstack/react-query": "catalog:",
+    "idb-keyval": "catalog:",
     "next": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",

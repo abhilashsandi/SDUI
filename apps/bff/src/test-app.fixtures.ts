@@ -1,11 +1,17 @@
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { COMPONENT_TYPES } from '@sdui/schema';
+import { createCapsManifest } from '@sdui/schema/caps';
 import { Hono } from 'hono';
 import { createFileKvStore } from './adapters/kv-store.js';
 import { createMemoryRateLimiter } from './adapters/rate-limiter.js';
 import { createApp, type AppDeps } from './app.js';
 import { issueToken, type JwtConfig } from './auth/jwt.js';
+import { createFileManifestRegistry } from './caps/registry.js';
+import { createFlagProvider } from './flags/flag-provider.js';
+import { createJsonFileProvider } from './flags/json-file-provider.js';
 import { createLogger } from './logger.js';
 import { createUpstream } from './upstream.js';
 
@@ -14,6 +20,12 @@ export const jwt: JwtConfig = {
   issuer: 'test-issuer',
   audience: 'test-audience',
 };
+
+/** What the current web build declares: every component in the catalog. */
+export const FULL_CAPS = createCapsManifest(COMPONENT_TYPES).hash;
+export const CAPS_DIR = fileURLToPath(new URL('../caps', import.meta.url));
+
+type Service = 'offers' | 'profile';
 
 const defaultOffers: unknown[] = [
   { id: 'offer-coffee', title: 'Free coffee', description: 'Fridays.' },
@@ -29,12 +41,21 @@ export function setup(overrides: Partial<AppDeps> = {}) {
     offers: defaultOffers,
     profile: { userId: 'user-1', displayName: 'Asha', tier: 'premium' },
     status: 200,
+    /** Services that answer 503. */
+    down: new Set<Service>(),
+    delayMs: {} as Partial<Record<Service, number>>,
   };
   const services = new Hono();
   services.use('*', async (c, next) => {
     const body: unknown = await c.req.json().catch(() => undefined);
     java.calls.push({ method: c.req.method, path: c.req.path, body });
-    if (java.status !== 200) return c.json({ error: 'down' }, 503);
+    const service: Service = c.req.path.startsWith('/offers') ? 'offers' : 'profile';
+    // The same fault injection as the mock services, plus switches for the tests.
+    const delay = Number(c.req.query('lat') ?? java.delayMs[service] ?? 0);
+    if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
+    if (java.status !== 200 || java.down.has(service) || c.req.query('fail') === '1') {
+      return c.json({ error: 'down' }, 503);
+    }
     return next();
   });
   services.get('/offers', (c) => c.json({ items: java.offers }));
@@ -57,10 +78,18 @@ export function setup(overrides: Partial<AppDeps> = {}) {
   const writeKv = (content: unknown) =>
     writeFileSync(kvFile, typeof content === 'string' ? content : JSON.stringify(content));
   writeKv({});
+  const flagsFile = join(dirname(kvFile), 'flags.json');
+  const writeFlags = (content: unknown) =>
+    writeFileSync(flagsFile, typeof content === 'string' ? content : JSON.stringify(content));
+  writeFlags({ 'home.variant': { default: 'a' } });
 
   const app = createApp({
     logger,
     kv: createFileKvStore(kvFile),
+    flags: createFlagProvider(createJsonFileProvider(flagsFile), logger),
+    caps: createFileManifestRegistry(CAPS_DIR, logger),
+    resilience: { timeoutMs: 500, failureThreshold: 3, resetMs: 100 },
+    devTools: true,
     rateLimiter: createMemoryRateLimiter({ max: 1000, windowSec: 60 }),
     upstream: createUpstream({
       offersUrl: 'http://java.test',
@@ -80,6 +109,7 @@ export function setup(overrides: Partial<AppDeps> = {}) {
       headers: {
         authorization: `Bearer ${await issueToken(jwt, 'user-1')}`,
         'content-type': 'application/json',
+        'x-sdui-caps': FULL_CAPS,
         ...init.headers,
       },
     });
@@ -89,5 +119,5 @@ export function setup(overrides: Partial<AppDeps> = {}) {
       body: typeof body === 'string' ? body : JSON.stringify(body),
     });
 
-  return { app, lines, java, writeKv, authorized, post };
+  return { app, lines, java, writeKv, writeFlags, authorized, post };
 }

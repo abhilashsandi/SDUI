@@ -8,3 +8,4 @@ export const MOCKS_PORT = 4310;
 
 /** A throwaway copy of the seed content, which the test edits. */
 export const KV_FILE = join(tmpdir(), 'sdui-e2e-screens.json');
+export const FLAGS_FILE = join(tmpdir(), 'sdui-e2e-flags.json');

@@ -22,3 +22,14 @@ main {
   border-radius: 0.5rem;
   background: var(--sdui-color-surface);
 }
+
+.stale-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sdui-space-md);
+  margin: var(--sdui-space-md);
+  padding: 0 var(--sdui-space-md);
+  border: 1px solid var(--sdui-color-muted);
+  border-radius: 8px;
+}

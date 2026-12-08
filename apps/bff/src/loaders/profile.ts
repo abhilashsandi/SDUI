@@ -12,19 +12,21 @@ export const ProfileResponse = z.object({
 
 export type SafeProfile = z.infer<typeof ProfileResponse>;
 
-export async function loadProfile(
+/** Throws when the service cannot be used. An unknown user does not count against it. */
+export async function fetchProfile(
   upstream: Upstream,
   userId: string,
   logger: Logger,
+  signal: AbortSignal,
 ): Promise<SafeProfile | undefined> {
-  try {
-    const { data, response } = await upstream.profile.GET('/profiles/{userId}', {
-      params: { path: { userId } },
-    });
-    if (!response.ok) throw new Error(`profile-service answered ${response.status}`);
-    return ProfileResponse.parse(data);
-  } catch (err) {
-    logger.error({ err }, 'could not load the profile');
+  const { data, response } = await upstream.profile.GET('/profiles/{userId}', {
+    params: { path: { userId } },
+    signal,
+  });
+  if (response.status === 404) {
+    logger.warn('no profile for this user');
     return undefined;
   }
+  if (!response.ok) throw new Error(`profile-service answered ${response.status}`);
+  return ProfileResponse.parse(data);
 }

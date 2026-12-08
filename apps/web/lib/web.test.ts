@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { serverConfig } from './config';
 import { createWebHandlers, type WebPlatform } from './handlers';
 import { toPath } from './routes';
-import { isTokenFresh, readTokenCookie } from './token';
+import { isTokenFresh, readTokenCookie, tokenSubject } from './token';
 
 describe('routes', () => {
   const pages = {
@@ -84,6 +84,11 @@ describe('token cookie and config', () => {
     expect(isTokenFresh(token(30), 0)).toBe(false);
     expect(isTokenFresh('garbage')).toBe(false);
     expect(isTokenFresh(undefined)).toBe(false);
+    expect(tokenSubject(`x.${Buffer.from('{"sub":"user-2"}').toString('base64url')}.y`)).toBe(
+      'user-2',
+    );
+    expect(tokenSubject(token(1))).toBeUndefined();
+    expect(tokenSubject('garbage')).toBeUndefined();
   });
 
   it('validates the BFF addresses', () => {
