@@ -1,0 +1,154 @@
+
+Build prompt: Server-Driven UI PoC, web first (Next.js + Hono BFF + mocked Java)
+Paste everything below into your coding agent (e.g. Claude Code) at the root of an empty repo.
+Role and goal
+You are a senior full-stack engineer. Build a proof of concept for a server-driven UI (SDUI) platform. It has to work as a demo now, and its architecture has to hold up later for hundreds of thousands of users without a rewrite. Build the PoC simply, but never take a shortcut that blocks horizontal scaling, multi-instance deploys or swapping infrastructure later.
+Core idea: clients render screens from JSON. A Hono BFF composes that JSON from typed templates, KV content, feature flags and backend data. The BFF is the layer that gets redeployed often, so UI changes go live on the next request and roll back instantly.
+Scope of this pass: web only (Next.js). iOS and Android (React Native/Expo) come in a later pass. Design everything so a native or React Native renderer can be added without changing the contract or the BFF. The web app is the first renderer, not the only one.
+Work in phases. At the end of each phase, stop, summarize what was built, show how to run it, list any deviations, and wait for my go-ahead.
+Non-negotiable architecture rules
+
+1. One contract package (packages/sdui-schema, zod) is the single source of truth, imported by the BFF and every client. It must be platform-neutral:
+   * No HTML tags, CSS, class names, DOM events or pixel values in the schema.
+   * Use design-token enums only (space, color, typography).
+2. No logic in JSON. No expressions, conditionals, $state bindings or computed values. The BFF resolves every value into props, and visibility means including or omitting a node.
+3. Closed action set, non-recursive: navigate (route enum), openUrl (host allowlist), track, reload, toast, dismiss, callApi (endpoint enum, optional onSuccess/onError basic actions), sequence (max 4 basic actions). No custom escape hatch. Actions name intent; each client maps them to its own router.
+4. Flat spec shape: { schemaVersion, screenId, rev, source, presentation, root, elements: Record<id, Node>, maxAgeSec }. A node is { id, type, props, children?, on?, fallback?, critical? }.
+5. Capability negotiation from day one, even though web always ships the latest renderer:
+   * Clients send X-SDUI-Schema and X-SDUI-Caps (a hash of a build-time manifest generated from the client's component registry).
+   * The BFF downgrades unsupported nodes: use the fallback node if there is one, otherwise drop the node, and if it was critical, return update_required.
+   * This is what will keep old mobile app versions safe later.
+6. The BFF is stateless. No in-memory session, cache or flag state that has to be shared between instances. All shared state sits behind interfaces (KvStore, CacheStore, FlagProvider, LlmProvider, RateLimiter), with an in-memory adapter for development and a Redis adapter for scale.
+7. The BFF is a separate service, not Next.js route handlers. It deploys on its own cadence. Next.js is just a client.
+8. Clients never call Java directly. All backend calls go through the BFF (POST /v1/actions/:endpointId).
+9. Never share-cache per-user responses. Per-user screens use Cache-Control: private, no-cache plus an ETag computed from the downgraded payload, with Vary: Authorization, X-SDUI-Caps. Only segment-level output (screenId + template rev + segment + locale + variant hash) may go in a shared cache.
+10. Backward compatibility across adjacent deploys: schema changes are additive within a schemaVersion, and the endpoint and route enums only grow.
+11. TypeScript strict everywhere. Pin hono, zod and typescript to a single version across the workspace.
+
+Tech stack
+
+* Monorepo: pnpm workspaces + Turborepo.
+* packages/sdui-schema: zod catalog, actions, Node, Screen, SCHEMA_VERSION, validateProps, and the caps-manifest generator.
+* packages/renderer-core: platform-agnostic renderer logic with no React DOM imports:
+   * tree walking
+   * per-node validation
+   * the fallback and skip rules
+   * the action dispatcher interface (ActionHandlers)
+   * telemetry hooks
+A future React Native renderer reuses this package.
+* packages/renderer-web: React DOM components plus the registry map and <Renderer> (recursive <Node id>, per-node ErrorBoundary). Use Tailwind or CSS modules; tokens map to CSS variables.
+* packages/java-clients: TS clients generated from OpenAPI specs (openapi-typescript + openapi-fetch).
+* apps/bff: Hono on Node (@hono/node-server), Dockerized, using undici with a keep-alive pool for upstream calls.
+* apps/web: Next.js (App Router).
+   * Server components fetch screen JSON from the BFF with SSR.
+   * Client-side refetch uses TanStack Query, with a persisted last-good cache in IndexedDB.
+   * Actions map to the Next.js router.
+* mocks/: OpenAPI 3.1 specs for two Java services (offers-service, profile-service), plus a Hono mock app with ?lat= and ?fail= query params for latency and failure injection. Also provide a Prism option (prism mock).
+* Resilience: cockatiel (timeout + circuit breaker + fallback per section loader, run under Promise.allSettled).
+* Flags: OpenFeature SDK with an in-memory/JSON provider locally. Keep it swappable for LaunchDarkly, Flagship or Unleash.
+* LLM: Vercel AI SDK (latest; verify the current structured-output API, which is generateText + Output.object in v6+), behind the LlmProvider interface. Add a mock provider so everything runs without an API key.
+* Observability: @hono/otel + OpenTelemetry (traces, metrics) and pino structured logs with a request ID. Client telemetry for fallback and node-drop events.
+* Testing:
+   * Vitest + app.request() for the BFF.
+   * Snapshot tests for every template × fixture × variant, run through Screen.parse.
+   * React Testing Library for the renderer.
+   * Playwright for one end-to-end flow.
+   * k6 for load.
+* CI: GitHub Actions running lint, typecheck, tests and snapshot validation, building the Docker images, and publishing the web caps manifest per deploy.
+
+BFF endpoints
+
+* GET /v1/screens/:id: deterministic template (variant from flags, content from KV, data from Java via section loaders), then validate, downgrade, ETag/304.
+* GET /v1/screens/:id/generated: an LLM-composed screen. The model outputs sections, not primitives (a discriminated union of about 8 typed section types), and compose() expands them deterministically. Start the template build in parallel, enforce a 2.5 s timeout with AbortSignal, validate, cache per segment + catalog rev + prompt rev, and fall back to the template with source: "fallback" and a logged reason. Gate it behind the flag llm.screens.
+* POST /v1/actions/:endpointId: allowlisted endpoint, validates the payload and returns field errors keyed by field name.
+* GET /healthz, GET /readyz.
+* GET /v1/admin/preview/:id?variant=&caps= (dev only): renders any template/variant for a given caps set.
+
+Middleware order: request ID → OTel → secure headers → CORS → rate limit (adapter-backed) → auth (JWT verify; mock issuer locally) → caps → routes.
+Component catalog (start with 8)
+Stack, Text, Image (CDN allowlist), Button, TextField (formId, name, required, maxLength, pattern), OfferCard (v2, with a v1 fallback), SectionHeader, EmptyState. Props use design-token enums only.
+Phases and acceptance criteria
+Phase 0: Foundations
+
+* Monorepo, schema package, OpenAPI specs, generated clients, mock Java app, Docker Compose (bff + mocks + redis + web).
+* Done when: pnpm dev starts everything, and CI is green with snapshot tests validating at least one template.
+
+Phase 1: Render loop (web)
+
+* renderer-core + renderer-web, actions mapped to the Next.js router, a home screen from template + KV, SSR.
+* Done when: changing copy or section order in KV shows up on the next page load with no web redeploy.
+
+Phase 2: Safety and reversibility
+
+* Flags for variants (sticky percentage rollout by user ID), caps negotiation + server downgrade + fallbacks, last-good cache, ETag 304s, cockatiel per section.
+* Done when all of these work:
+   1. Flip a variant to 50% and back.
+   2. A request with an older caps manifest (simulating a future old mobile build) gets the v1 OfferCard fallback.
+   3. ?fail=1 on one mock service degrades only its section.
+   4. With the BFF offline, the web app shows the last-good screen.
+
+Phase 3: LLM screens
+
+* The /generated route, the mock and a real provider, the section union, allowlist enforcement, KV cache, fallback metrics.
+* Done when: a forced timeout returns the template in ≤ 2.6 s, invalid model output never reaches a client, and fallback rate and p95 show in the metrics.
+
+Phase 4: Scale readiness
+
+* Redis adapters for KV, cache and rate limiting; graceful shutdown; connection-pool tuning; a k6 script for the screens endpoint.
+* Done when: k6 against 2+ BFF replicas behind a load balancer holds p95 < 150 ms at 1,000 RPS with mocks at 80 ms latency, and you write up the observed bottleneck and how to scale past it.
+* Add a short docs/scaling.md covering:
+   * horizontal scaling
+   * CDN caching of segment-level screens
+   * Redis sizing
+   * circuit-breaker state being per instance
+   * multi-region notes
+   * SLOs (availability, p95, fallback rate)
+   * the cost model for LLM screens
+
+Phase 5: Mobile readiness (no mobile code)
+
+* Add a component gallery page and a dev panel showing raw JSON, rev and source.
+* Add a contract test suite in packages/sdui-schema that any future renderer must pass: every catalog type, fallback behavior and unknown-type handling.
+* Write docs/adding-a-renderer.md, covering how a React Native/Expo renderer plugs into renderer-core, generates its caps manifest, and maps actions to Expo Router.
+* Done when: renderer-core has zero DOM imports (enforced by a lint rule), and the contract suite passes for renderer-web.
+
+Phase 6: Architecture diagram
+
+* Generate the diagrams from the code as built, not from this prompt. Read the actual packages, routes, middleware order, adapters and env config first, and flag anything that differs from the plan.
+* Produce three views, each in its own file under docs/architecture/:
+   1. System context: browser, Next.js web app, Hono BFF (replicas behind a load balancer), Redis, flag provider, LLM provider, mocked Java services, CDN, OTel collector. Also show future iOS/Android clients as dashed boxes.
+   2. Request flow (sequence diagram) for GET /v1/screens/:id: middleware chain → flags → section loaders fanning out to Java with timeouts and breakers → KV content → Screen.parse → caps downgrade → ETag/304. Include the /generated path with its timeout-to-fallback branch.
+   3. Monorepo and dependencies: packages and apps, with arrows for imports (sdui-schema ← everything, renderer-core ← renderer-web, java-clients ← bff).
+* Formats:
+   * Mermaid source (.mmd) for each view, rendered to SVG and PNG with @mermaid-js/mermaid-cli.
+   * One .drawio file containing all three views as pages, so it can be imported into Lucidchart or opened in draw.io and edited by hand.
+* Style:
+   * One colour per layer (client, BFF, data/infra, backend, external).
+   * Label every arrow with its protocol or header (e.g. HTTPS + X-SDUI-Caps, Redis, OpenAPI/HTTP).
+   * A legend on each view, and no more than about 15 nodes per view.
+   * Left-to-right for the system view, top-to-bottom for the sequence view.
+* Add an npm run diagrams script that re-renders everything, and run it in CI so the diagrams can't silently go stale.
+* Link the three PNGs from the README.
+* Done when: all three views render without errors, match the code, and import cleanly into Lucidchart or draw.io.
+
+Engineering standards
+
+* Write tests alongside code, not afterwards. Every template has fixture-based snapshot tests.
+* Keep every file under about 300 lines; prefer small pure functions (buildTemplate, downgrade, compose, send).
+* Validate every external boundary: Java responses (zod), LLM output, action payloads, KV content.
+* Keep secrets in env vars only, and validate env vars with zod at startup.
+* Write an ADR (docs/adr/NNN-*.md) for each significant decision, including any deviation from this prompt.
+* Keep a README with an architecture diagram (Mermaid), run commands, and a "how to add a component" checklist.
+
+Out of scope for this pass (design for it, don't build it)
+
+* iOS and Android clients
+* Real Java services
+* A production CMS (KV plus a JSON seed file is enough)
+* Payments
+* Multi-region deployment
+* A maker-checker publishing workflow
+
+Leave clear extension points for each of these.
+Before you start
+Ask me up to 5 clarifying questions about anything that changes the architecture: hosting target (Node on k8s/ECS vs Cloudflare Workers), auth provider, LLM provider, analytics SDK, CMS. Then propose the repo tree and wait for approval before writing code.
