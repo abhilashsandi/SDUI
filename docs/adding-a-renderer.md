@@ -10,14 +10,16 @@ sketch that has not been run.** Names imported from `@sdui/*` are real exports.
 
 | From | You reuse |
 | --- | --- |
-| `@sdui/schema` | `ScreenEnvelope`, `UpdateRequired`, `FieldErrorsResponse`, `SCHEMA_VERSION`, `Route`, `ComponentType`, `ComponentProps` |
+| `@sdui/schema` | `ScreenEnvelope`, `EnvelopeSpec`, `UpdateRequired`, `FieldErrorsResponse`, `SCHEMA_VERSION`, `Route`, `ComponentType`, `ComponentProps` |
 | `@sdui/schema/caps` | `createCapsManifest` (Node only: build time, never in the app) |
 | `@sdui/schema/contract` | `rendererContractCases` (tests only) |
-| `@sdui/renderer-core` | `planScreen`, `createFormStore`, `createDispatcher`, `ActionHandlers`, `safeTelemetry` and their types |
+| `@sdui/renderer-core` | `sanitizeSpec`, `createActionHandlers`, `stateChanges`, `formErrorsPath`, `ActionHandlers`, `safeTelemetry` and their types |
+| `@json-render/react-native` | json-render's renderer, state store and providers for React Native |
 
-You write: one component per catalog type, a registry, a small `<Renderer>`, the action handlers,
-the BFF client and the contract adapter. `@sdui/renderer-web` is DOM code; do not import it. Its
-`Renderer.tsx`, `Node.tsx` and `ErrorBoundary.tsx` are the reference for the React parts.
+Screens are json-render specs (ADR 029), so json-render draws them on every platform. You write:
+one component per catalog type, a registry, a small `<Renderer>` around json-render, the action
+handlers, the BFF client and the contract adapter. `@sdui/renderer-web` is DOM code; do not import
+it. Its `Renderer.tsx`, `Node.tsx` and `ErrorBoundary.tsx` are the reference for the React parts.
 
 `renderer-core` has no DOM dependency, enforced by lint (INV-16).
 
@@ -79,141 +81,111 @@ them to your theme.
 
 ## 3. Renderer
 
-`planScreen` decides what each node becomes: itself, its fallback or nothing. It handles unknown
-types, invalid props, unknown props, invalid actions and unsound trees, and lists what it did in
-`plan.issues`. Your renderer only draws `plan.nodes`, starting at `plan.root`.
+`sanitizeSpec` checks a screen before json-render sees it: json-render trusts its input. It leaves
+out unknown types, invalid props and invalid actions, stops loops and repeated children, and lists
+what it did in `issues`. `createActionHandlers` gives json-render one handler per action name. It
+checks the params again and calls your `ActionHandlers`, and a failed `callApi` puts field errors
+in state and throws, so that json-render runs `onError`.
+
+The sketch below assumes `@json-render/react-native` exports the same `Renderer`,
+`JSONUIProvider`, `createStateStore` and hooks as `@json-render/react`. **Not run**: check its API
+for the version you install.
 
 ```tsx
 // Renderer.tsx
 import {
-  createDispatcher,
-  createFormStore,
-  planScreen,
+  createStateStore,
+  JSONUIProvider,
+  Renderer as JsonRenderer,
+  useBoundProp,
+  useStateValue,
+  type ComponentRenderProps,
+} from '@json-render/react-native';
+import {
+  createActionHandlers,
+  formErrorsPath,
   safeTelemetry,
+  sanitizeSpec,
   type ActionHandlers,
-  type PlannedNode,
-  type ScreenPlan,
   type Telemetry,
 } from '@sdui/renderer-core';
-import type { ScreenEnvelope } from '@sdui/schema';
-import {
-  Component,
-  Fragment,
-  useEffect,
-  useMemo,
-  useState,
-  useSyncExternalStore,
-  type ReactNode,
-} from 'react';
+import type { EnvelopeSpec } from '@sdui/schema';
+import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { Text } from 'react-native';
 import type { Registry, RenderNode } from './types';
 
-interface Shared {
-  plan: ScreenPlan;
-  registry: Registry;
-  forms: ReturnType<typeof createFormStore>;
-  dispatch: ReturnType<typeof createDispatcher>;
-  report: Telemetry;
-}
+const RegistryContext = createContext<Registry>({});
 
 interface RendererProps {
-  screen: ScreenEnvelope;
+  spec: EnvelopeSpec;
   registry: Registry;
   handlers: ActionHandlers;
   telemetry?: Telemetry;
 }
 
 /** Give it a `key` per screen. `handlers` and `telemetry` are read once, so keep them stable. */
-export function Renderer({ screen, registry, handlers, telemetry }: RendererProps) {
-  const plan = useMemo(
-    () => planScreen(screen, (type) => Object.hasOwn(registry, type)),
-    [screen, registry],
+export function Renderer({ spec, registry, handlers, telemetry }: RendererProps) {
+  const safe = useMemo(
+    () => sanitizeSpec(spec, (type) => Object.hasOwn(registry, type)),
+    [spec, registry],
   );
-  const [{ forms, dispatch, report }] = useState(() => {
-    const store = createFormStore(plan.fields);
-    const safe = safeTelemetry(telemetry);
-    return {
-      forms: store,
-      report: safe,
-      dispatch: createDispatcher({ forms: store, handlers, telemetry: safe }),
-    };
+  const [{ store, actions, report }] = useState(() => {
+    const report = safeTelemetry(telemetry);
+    const store = createStateStore(structuredClone(safe.state));
+    return { store, report, actions: createActionHandlers({ state: store, handlers, telemetry: report }) };
   });
-  useEffect(() => {
-    forms.setFields(plan.fields);
-    plan.issues.forEach(report);
-  }, [plan, forms, report]);
+  useEffect(() => safe.issues.forEach(report), [safe, report]);
 
-  if (plan.root === undefined) return <Text>There is nothing to show on this screen.</Text>;
-  return <Node id={plan.root} shared={{ plan, registry, forms, dispatch, report }} />;
-}
-
-function Node({ id, shared }: { id: string; shared: Shared }) {
-  const node = shared.plan.nodes.get(id);
-  if (!node) return null;
-  const replacement = node.errorFallback ? (
-    <Node id={node.errorFallback} shared={shared} />
-  ) : null;
-  const failed = (error: unknown) =>
-    shared.report({ type: 'node_error', nodeId: id, nodeType: node.type, message: String(error) });
+  // json-render looks up every type in this map; all of them go through Node.
+  const components = useMemo(
+    () => Object.fromEntries(Object.keys(registry).map((type) => [type, Node])),
+    [registry],
+  );
+  if (safe.root === undefined) return <Text>There is nothing to show on this screen.</Text>;
   return (
-    <Boundary replacement={replacement} onError={failed}>
-      <Content node={node} shared={shared} />
-    </Boundary>
+    <RegistryContext value={registry}>
+      <JSONUIProvider registry={components} store={store} handlers={actions}>
+        <JsonRenderer spec={{ root: safe.root, elements: safe.elements }} registry={components} />
+      </JSONUIProvider>
+    </RegistryContext>
   );
 }
 
-function Content({ node, shared }: { node: PlannedNode; shared: Shared }) {
-  const { forms, dispatch, registry } = shared;
-  const { formId = '', name = '' } = node.props as { formId?: string; name?: string };
-  const isField = node.type === 'TextField';
-  const readValue = () => (isField ? forms.getValue(formId, name) : '');
-  const readError = () => (isField ? forms.getError(formId, name) : undefined);
-  const value = useSyncExternalStore(forms.subscribe, readValue, readValue);
-  const error = useSyncExternalStore(forms.subscribe, readError, readError);
-
-  const render = registry[node.type as keyof Registry] as RenderNode<Record<string, unknown>>;
-  const { press, submit } = node.events;
-  return (
-    <Fragment>
-      {render({
-        props: node.props,
-        press: press && (() => void dispatch(press)),
-        submit: submit && (() => void dispatch(submit)),
-        field: isField
-          ? { value, error, change: (next) => forms.setValue(formId, name, next) }
-          : undefined,
-        children: node.children.map((child) => <Node key={child} id={child} shared={shared} />),
-      })}
-    </Fragment>
+/** Calls the render function for the type, with the field's value and error from state. */
+function Node({ element, children, on, bindings }: ComponentRenderProps) {
+  const registry = useContext(RegistryContext);
+  const { formId = '', name = '', value: raw } = element.props as Record<string, unknown> as {
+    formId?: string;
+    name?: string;
+    value?: unknown;
+  };
+  const isField = element.type === 'TextField';
+  const [value, setValue] = useBoundProp<string>(
+    typeof raw === 'string' ? raw : undefined,
+    isField ? bindings?.value : undefined,
   );
-}
-
-/** One failing node is replaced by its fallback; the rest of the screen stays. */
-class Boundary extends Component<
-  { replacement: ReactNode; onError(error: unknown): void; children: ReactNode },
-  { failed: boolean }
-> {
-  override state = { failed: false };
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-  override componentDidCatch(error: unknown) {
-    this.props.onError(error);
-  }
-  override render() {
-    return this.state.failed ? this.props.replacement : this.props.children;
-  }
+  const error = useStateValue<string>(isField ? formErrorsPath(formId, name) : '/sduiNothing');
+  const handler = (event: string) => (on(event).bound ? () => on(event).emit() : undefined);
+  const render = registry[element.type as keyof Registry] as RenderNode<Record<string, unknown>>;
+  return render({
+    props: element.props,
+    press: handler('press'),
+    submit: handler('submit'),
+    field: isField ? { value: value ?? '', error, change: setValue } : undefined,
+    children,
+  });
 }
 ```
 
-The web renderer also reads the latest handlers through a ref, and gives a failed node another try
-when a new screen arrives. Copy both if your app needs them.
+The web renderer also catches errors per element (a `try` around the render function and an error
+boundary), keeps what the user typed when the server sends the screen again (`stateChanges`), and
+reads the latest handlers through a ref. Copy them if your app needs them.
 
 ## 4. Actions with Expo Router
 
-The screen names an intent; your app decides what it means. `createDispatcher` already handles
-`sequence`, `callApi` with `onSuccess` and `onError`, form values, field errors and double presses.
-You implement seven functions. This map assumes the files `app/index.tsx`, `app/offers/index.tsx`,
+The screen names an intent; your app decides what it means. json-render runs lists of actions,
+`onSuccess` and `onError`, and fills in `$state`. `createActionHandlers` checks params, sends
+`callApi`, puts field errors in state and stops double presses. You implement seven functions. This map assumes the files `app/index.tsx`, `app/offers/index.tsx`,
 `app/offers/[offerId].tsx` and `app/profile.tsx`. **Not run.**
 
 ```ts
@@ -285,7 +257,7 @@ if (process.argv.includes('--publish')) {
 
 - Publish **before** the build ships, and keep old files while old installs exist. Store apps stay
   installed far longer than a web build stays open.
-- An unpublished or missing hash gets the baseline, the v1 catalog.
+- An unpublished or missing hash gets the baseline: the first catalog of schema version 2.
 - The hash covers the schema version and the set of types, so two apps with the same set share a
   file.
 
@@ -306,9 +278,9 @@ There is no shared client package. `apps/web/lib/api.ts` is the reference.
 ## 7. Contract suite
 
 `rendererContractCases()` returns named cases. Each rejects when your renderer misbehaves. The
-suite imports no test runner and no UI library. It covers every catalog type and action type,
-unknown types, invalid and unknown props, a throwing component, forms and field errors. A catalog
-or action type without a fixture fails it.
+suite imports no test runner and no UI library. It covers every catalog type and action, lists
+of actions and `onSuccess`, unknown types, invalid and unknown props, loops, a throwing component,
+forms and field errors. A catalog type or action without a fixture fails it.
 
 You supply a `RendererAdapter`:
 
@@ -346,7 +318,7 @@ const nativeAdapter: RendererAdapter = {
     };
     const view = render(
       <Renderer
-        screen={screen}
+        spec={screen.spec}
         registry={failingType ? { ...registry, [failingType]: failing } : registry}
         handlers={createHandlersFor(host)}
         telemetry={host.report}
@@ -368,7 +340,7 @@ describe('renderer-native meets the renderer contract', () => {
 });
 ```
 
-`createHandlersFor` turns each `ActionHandlers` call into `host.perform({ type, ... })` or
+`createHandlersFor` turns each `ActionHandlers` call into `host.perform({ action, params })` or
 `host.callApi`, as `handlersFor` does in the web test. `perceivable` walks the rendered tree and
 joins text, `accessibilityLabel`s of pictures and input values.
 

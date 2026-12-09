@@ -1,15 +1,20 @@
 import {
   SCHEMA_VERSION,
   type Action,
+  type ActionList,
   type ComponentProps,
   type ComponentType,
-  type Node,
+  type Route,
   type Screen,
+  type ScreenElement,
 } from '@sdui/schema';
 
-type NodeExtras = Pick<Node, 'children' | 'on' | 'fallback' | 'critical'>;
+/** An element with its name, while a template builds it. The name becomes its key in `elements`. */
+export type Node = ScreenElement & { id: string };
 
-/** Builds one node with props checked against its component type at compile time. */
+type NodeExtras = Pick<ScreenElement, 'children' | 'on'>;
+
+/** Builds one element with props checked against its component type at compile time. */
 export function node<T extends ComponentType>(
   id: string,
   type: T,
@@ -19,7 +24,7 @@ export function node<T extends ComponentType>(
   return { id, type, props, ...extras };
 }
 
-/** A part of a screen: the ids that go under the root, and every node they need. */
+/** A part of a screen: the names that go under the root, and every element they need. */
 export interface Section {
   children: string[];
   nodes: Node[];
@@ -27,20 +32,26 @@ export interface Section {
 
 export const single = (item: Node): Section => ({ children: [item.id], nodes: [item] });
 
+export const navigate = (route: Route, params?: Record<string, string>): Action => ({
+  action: 'navigate',
+  params: { route, ...(params && { params }) },
+});
+
 export function button(
   id: string,
   label: string,
-  press: Action,
+  press: ActionList,
   emphasis: ComponentProps<'Button'>['emphasis'] = 'secondary',
 ): Node {
   return node(id, 'Button', { label, emphasis }, { on: { press } });
 }
 
-/** Wraps sections, in the given order, in the root stack. */
+/** Wraps sections, in the given order, in the root stack, as a json-render spec. */
 export function assembleScreen(
   screenId: string,
   rev: string,
   sections: readonly Section[],
+  state?: Record<string, unknown>,
 ): Screen {
   const root = node(
     'root',
@@ -55,8 +66,11 @@ export function assembleScreen(
     rev,
     source: 'template',
     presentation: 'screen',
-    root: root.id,
-    elements: Object.fromEntries(nodes.map((item) => [item.id, item])),
     maxAgeSec: 60,
+    spec: {
+      root: root.id,
+      elements: Object.fromEntries(nodes.map(({ id, ...element }) => [id, element])),
+      ...(state && { state }),
+    },
   };
 }

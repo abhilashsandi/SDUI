@@ -1,6 +1,6 @@
 # ADR 005: Screen field values
 
-Status: accepted (Phase 0)
+Status: accepted (Phase 0). Superseded in part by ADR 029: screens now use json-render's format.
 
 ## Decision
 

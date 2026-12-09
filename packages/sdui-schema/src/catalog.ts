@@ -8,6 +8,7 @@ import {
   SpaceToken,
   TypographyToken,
 } from './tokens.js';
+import { BindStateRef } from './state.js';
 import { CdnUrl } from './url.js';
 
 export const TEXT_FIELD_MAX_LENGTH = 1000;
@@ -60,11 +61,15 @@ export const catalog = {
     emphasis: EmphasisToken.optional(),
     disabled: z.boolean().optional(),
   }),
+  /**
+   * `value` is usually `{ "$bindState": "/form/field" }`, so typing changes state. Errors from
+   * the backend show from `/formErrors/<formId>/<name>`.
+   */
   TextField: z.strictObject({
     formId: Id,
     name: Id,
     label: Label,
-    value: z.string().optional(),
+    value: z.union([z.string(), BindStateRef]).optional(),
     placeholder: z.string().optional(),
     required: z.boolean().optional(),
     maxLength: z.int().positive().max(TEXT_FIELD_MAX_LENGTH).optional(),

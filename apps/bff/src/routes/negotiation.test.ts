@@ -5,21 +5,21 @@ import { BASELINE } from '../caps/registry.js';
 import { FULL_CAPS, setup } from '../test-app.fixtures.js';
 
 const types = async (response: Response) =>
-  Object.values(Screen.parse(await response.json()).elements).map((node) => node.type);
+  Object.values(Screen.parse(await response.json()).spec.elements).map((node) => node.type);
 const withCaps = (hash: string) => ({ headers: { 'x-sdui-caps': hash } });
 
-/** A client without TextField, so the profile form's critical node cannot be shown. */
-const noFields = createCapsManifest(COMPONENT_TYPES.filter((type) => type !== 'TextField'));
-const registry = {
-  find: async (hash: string) => (hash === noFields.hash ? noFields : undefined),
-};
+/** A client without OfferCardV2, and one built for schema version 1. */
+const noCards = createCapsManifest(COMPONENT_TYPES.filter((type) => type !== 'OfferCardV2'));
+const versionOne = createCapsManifest(COMPONENT_TYPES, 1);
+const known = [noCards, versionOne];
+const registry = { find: async (hash: string) => known.find((item) => item.hash === hash) };
 
 describe('capability negotiation (CAP-6)', () => {
-  it('serves v1 offer cards to the older manifest, and v2 to the current one', async () => {
-    const { authorized } = setup();
-    const old = await types(await authorized('/v1/screens/home', withCaps(BASELINE.hash)));
-    expect(old).toContain('OfferCard');
-    expect(old).not.toContain('OfferCardV2');
+  it('leaves out components a client does not have', async () => {
+    const { authorized } = setup({ caps: registry });
+    const served = await types(await authorized('/v1/screens/home', withCaps(noCards.hash)));
+    expect(served).not.toContain('OfferCardV2');
+    expect(served).toContain('Text');
     expect(await types(await authorized('/v1/screens/home', withCaps(FULL_CAPS)))).toContain(
       'OfferCardV2',
     );
@@ -30,19 +30,19 @@ describe('capability negotiation (CAP-6)', () => {
     async (hash) => {
       const { authorized, lines } = setup();
       const served = await types(await authorized('/v1/screens/home', withCaps(hash)));
-      expect(served).not.toContain('OfferCardV2');
+      expect(served).toContain('OfferCardV2');
       expect(lines.some((line) => String(line.msg).includes('serving the baseline'))).toBe(true);
     },
   );
 
-  it('asks for an update when a critical node cannot be shown (INV-7)', async () => {
+  it('asks a client built for an older schema to update (INV-7)', async () => {
     const { authorized } = setup({ caps: registry });
-    const response = await authorized('/v1/screens/profile', withCaps(noFields.hash));
+    const response = await authorized('/v1/screens/profile', withCaps(versionOne.hash));
     expect(response.status).toBe(200);
     expect(response.headers.get('cache-control')).toBe('no-store');
     expect(response.headers.get('etag')).toBeNull();
     expect(UpdateRequired.parse(await response.json())).toEqual({
-      schemaVersion: 1,
+      schemaVersion: 2,
       status: 'update_required',
       screenId: 'profile',
     });
@@ -56,7 +56,7 @@ describe('GET /v1/admin/preview/:id', () => {
     expect(response.headers.get('cache-control')).toBe('no-store');
     const screen = Screen.parse(await response.json());
     expect(screen.rev).toBe('home-2-b');
-    expect(Object.values(screen.elements).map((node) => node.type)).not.toContain('OfferCardV2');
+    expect(Object.values(screen.spec.elements).map((node) => node.type)).toContain('OfferCardV2');
   });
 
   it('refuses an unknown screen or variant', async () => {

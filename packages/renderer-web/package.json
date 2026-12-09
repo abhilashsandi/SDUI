@@ -23,6 +23,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@json-render/react": "catalog:",
     "@sdui/renderer-core": "workspace:*",
     "@sdui/schema": "workspace:*"
   },

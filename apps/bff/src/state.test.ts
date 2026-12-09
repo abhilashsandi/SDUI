@@ -61,7 +61,7 @@ async function home(app: Replica) {
   const response = await app.authorized('/v1/screens/home');
   expect(response.status).toBe(200);
   const screen = Screen.parse(await response.json());
-  return { rev: screen.rev, greeting: screen.elements.greeting?.props.text };
+  return { rev: screen.rev, greeting: screen.spec.elements.greeting?.props.text };
 }
 
 describe('Redis down (CAP-9)', () => {

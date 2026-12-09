@@ -13,11 +13,15 @@
     "caps:publish": "node scripts/caps.mjs --publish"
   },
   "dependencies": {
+    "@codemirror/autocomplete": "catalog:",
+    "@codemirror/lang-json": "catalog:",
+    "@codemirror/lint": "catalog:",
     "@sdui/renderer-core": "workspace:*",
     "@sdui/renderer-web": "workspace:*",
     "@sdui/schema": "workspace:*",
     "@tanstack/query-persist-client-core": "catalog:",
     "@tanstack/react-query": "catalog:",
+    "codemirror": "catalog:",
     "idb-keyval": "catalog:",
     "next": "catalog:",
     "react": "catalog:",

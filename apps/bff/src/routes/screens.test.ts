@@ -2,7 +2,7 @@ import { ROUTES, Screen } from '@sdui/schema';
 import { describe, expect, it } from 'vitest';
 import { setup } from '../test-app.fixtures.js';
 
-const text = (screen: Screen, id: string) => screen.elements[id]?.props.text;
+const text = (screen: Screen, id: string) => screen.spec.elements[id]?.props.text;
 const read = async (response: Response) => Screen.parse(await response.json());
 
 describe('GET /v1/screens/:id', () => {
@@ -23,12 +23,12 @@ describe('GET /v1/screens/:id', () => {
     writeKv({ home: { copy: { greeting: 'Hello {name}' } } });
     const first = await read(await authorized('/v1/screens/home'));
     expect(text(first, 'greeting')).toBe('Hello Asha');
-    expect(first.elements.root?.children?.[0]).toBe('greeting');
+    expect(first.spec.elements.root?.children?.[0]).toBe('greeting');
 
     writeKv({ home: { sections: ['profile', 'greeting'], copy: { greeting: 'Hi {name}' } } });
     const second = await read(await authorized('/v1/screens/home'));
     expect(text(second, 'greeting')).toBe('Hi Asha');
-    expect(second.elements.root?.children).toEqual(['profile-button', 'greeting']);
+    expect(second.spec.elements.root?.children).toEqual(['profile-button', 'greeting']);
   });
 
   it.each([
@@ -50,7 +50,7 @@ describe('GET /v1/screens/:id', () => {
     const { authorized, java } = setup();
     java.offers = [{ id: 'bare', title: 'Bare', description: 'x' }];
     const screen = await read(await authorized('/v1/screens/offers'));
-    expect(screen.elements['card:bare']?.props.title).toBe('Bare');
+    expect(screen.spec.elements['card:bare']?.props.title).toBe('Bare');
   });
 
   it('survives bad offers: drops or trims them, and logs', async () => {
@@ -64,7 +64,7 @@ describe('GET /v1/screens/:id', () => {
       null,
     ];
     const screen = await read(await authorized('/v1/screens/offers'));
-    const cards = Object.values(screen.elements).filter((node) => node.type === 'OfferCardV2');
+    const cards = Object.values(screen.spec.elements).filter((node) => node.type === 'OfferCardV2');
     expect(cards.map((node) => node.props.title)).toEqual(['Off CDN', 'First']);
     expect(cards[0]?.props).not.toHaveProperty('imageUrl');
     expect(cards[0]?.props).not.toHaveProperty('description');
@@ -76,14 +76,14 @@ describe('GET /v1/screens/:id', () => {
     java.status = 503;
     const screen = await read(await authorized('/v1/screens/home'));
     expect(text(screen, 'greeting')).toBe('Welcome back');
-    expect(screen.elements['offers-empty']?.props.title).toBe('Offers are unavailable');
+    expect(screen.spec.elements['offers-empty']?.props.title).toBe('Offers are unavailable');
   });
 
   it.each(['', 'missing', '..', 'a/b'])('says an offer "%s" is not found', async (offerId) => {
     const { authorized, java } = setup();
     const query = new URLSearchParams({ offerId });
     const screen = await read(await authorized(`/v1/screens/offerDetail?${query}`));
-    expect(screen.elements['offer-missing']?.props.title).toBe('Offer not found');
+    expect(screen.spec.elements['offer-missing']?.props.title).toBe('Offer not found');
     expect(java.calls.every((call) => /^\/offers\/missing$/.test(call.path))).toBe(true);
   });
 });

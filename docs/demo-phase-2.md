@@ -8,10 +8,10 @@ docker compose -f infra/docker-compose.yml up --build -d --wait
 
 token() { curl -s -X POST "http://localhost:4000/v1/dev/token?user=${1:-user-1}" \
   | node -pe "JSON.parse(require('fs').readFileSync(0)).token"; }
-# The current web build, and the v1 catalog that older clients declare.
+# The current web build, and a build the BFF has never seen.
 FULL=$(node -pe "require('./apps/web/caps-manifest.json').hash" 2>/dev/null \
   || basename apps/bff/caps/*.json .json)
-OLD=7b154e0c23b89ebb0bca0ad93b26e9bf9aa3a32a26d4b48cd696fb117a50ac0f
+OLD=ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
 screen() { curl -s -H "Authorization: Bearer $(token ${USER_ID:-user-1})" \
   -H "X-SDUI-Caps: ${CAPS:-$FULL}" "http://localhost:4000/v1/screens/home$1"; }
 ```
@@ -35,13 +35,13 @@ revs   # 20 home-2
 No restart: the file is read on each request. `docker compose ... logs bff` shows an error line if
 the file is invalid, and everyone gets variant `a`.
 
-## 2. An older client gets the v1 OfferCard
+## 2. An unknown build gets the baseline
 
 ```sh
-types() { node -pe "Object.values(JSON.parse(require('fs').readFileSync(0)).elements)
+types() { node -pe "Object.values(JSON.parse(require('fs').readFileSync(0)).spec.elements)
   .map(n=>n.type).filter(t=>t.startsWith('OfferCard')).join()"; }
-screen | types             # OfferCardV2 and their OfferCard fallbacks
-CAPS=$OLD screen | types   # OfferCard only
+screen | types             # OfferCardV2 cards
+CAPS=$OLD screen | types   # the same: the baseline has every component (ADR 029)
 ```
 
 In development the preview route renders any variant for any caps:

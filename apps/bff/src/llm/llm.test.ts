@@ -36,9 +36,9 @@ describe('compose', () => {
     const screen = Screen.parse(compose(every, input));
     expect(screen.source).toBe('llm');
     expect(compose(every, input)).toEqual(screen);
-    const types = Object.values(screen.elements).map((node) => node.type);
+    const types = Object.values(screen.spec.elements).map((node) => node.type);
     expect(types.every((type) => COMPONENT_TYPES.includes(type))).toBe(true);
-    expect(screen.elements.s0?.props.title).toBe('Hi');
+    expect(screen.spec.elements.s0?.props.title).toBe('Hi');
   });
 
   it('stays valid when the same type repeats and ids are unknown', () => {

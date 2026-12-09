@@ -56,12 +56,12 @@ describe('templates', () => {
       { profile, offers: [] },
       { ...home, sections: ['profile', 'greeting'] },
     );
-    expect(screen.elements.root?.children).toEqual(['profile-button', 'greeting']);
+    expect(screen.spec.elements.root?.children).toEqual(['profile-button', 'greeting']);
     expect(Screen.safeParse(screen).success).toBe(true);
   });
 
   it('does not expand "$" patterns from a name', () => {
     const screen = buildHome({ profile: { ...profile, displayName: "$&$'" }, offers: [] }, home);
-    expect(screen.elements.greeting?.props.text).toBe("Welcome back, $&$'");
+    expect(screen.spec.elements.greeting?.props.text).toBe("Welcome back, $&$'");
   });
 });

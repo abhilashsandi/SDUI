@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { issueToken } from '../auth/jwt.js';
-import { BASELINE } from '../caps/registry.js';
+import { COMPONENT_TYPES } from '@sdui/schema';
+import { createCapsManifest } from '@sdui/schema/caps';
 import { jwt, setup } from '../test-app.fixtures.js';
+
+/** A client without offer cards, and the current one. */
+const noCards = createCapsManifest(COMPONENT_TYPES.filter((type) => type !== 'OfferCardV2'));
+const full = createCapsManifest(COMPONENT_TYPES);
+const caps = { find: async (hash: string) => [noCards, full].find((item) => item.hash === hash) };
 
 describe('ETag (CAP-7)', () => {
   const get = (context: ReturnType<typeof setup>, headers: Record<string, string> = {}) =>
@@ -24,9 +30,9 @@ describe('ETag (CAP-7)', () => {
   });
 
   it('changes with the content, caps, user and variant', async () => {
-    const context = setup();
+    const context = setup({ caps });
     const tags = [await etag(get(context))];
-    tags.push(await etag(get(context, { 'x-sdui-caps': BASELINE.hash })));
+    tags.push(await etag(get(context, { 'x-sdui-caps': noCards.hash })));
     // user-2 has no profile, and the offers screen is identical for everyone.
     const other = { authorization: `Bearer ${await issueToken(jwt, 'user-2')}` };
     tags.push(await etag(get(context, other)));

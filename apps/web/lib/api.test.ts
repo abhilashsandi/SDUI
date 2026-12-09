@@ -8,14 +8,13 @@ import {
 } from './api';
 
 const screen = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   screenId: 'home',
   rev: '1',
   source: 'template',
   presentation: 'screen',
-  root: 'root',
   maxAgeSec: 60,
-  elements: {},
+  spec: { root: 'root', elements: {} },
 };
 
 function client(...responses: Response[]) {
@@ -32,7 +31,7 @@ describe('fetchScreen', () => {
     expect(String(url)).toBe('http://bff.test/v1/screens/offerDetail?offerId=a+b');
     expect(init?.headers).toMatchObject({
       Authorization: 'Bearer t',
-      'X-SDUI-Schema': '1',
+      'X-SDUI-Schema': '2',
       'X-SDUI-Caps': 'hash',
     });
   });
@@ -44,7 +43,7 @@ describe('fetchScreen', () => {
   });
 
   it('reports update_required as an error, never as a screen', async () => {
-    const body = { schemaVersion: 1, status: 'update_required', screenId: 'home' };
+    const body = { schemaVersion: 2, status: 'update_required', screenId: 'home' };
     await expect(fetchScreen(client(Response.json(body)).bff, 'home')).rejects.toBeInstanceOf(
       UpdateRequiredError,
     );

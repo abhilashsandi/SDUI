@@ -176,7 +176,7 @@ nav button:disabled { opacity: .35; cursor: default; }
   <p class="gap">There is no HTML, CSS or pixel value in it. A screen names a token such as <code>display</code> or <code>primary</code>, and each client decides what that looks like.</p></div>
   <div class="c mid"><div class="two" style="margin-top:0">
     <div><h3>9 components</h3><ul class="list"><li>Stack</li><li>Text</li><li>Image</li><li>Button</li><li>TextField</li><li>OfferCard</li><li>OfferCardV2</li><li>SectionHeader</li><li>EmptyState</li></ul></div>
-    <div><h3>8 actions</h3><ul class="list"><li>navigate</li><li>openUrl</li><li>callApi</li><li>track</li><li>toast</li><li>reload</li><li>dismiss</li><li>sequence</li></ul></div>
+    <div><h3>7 actions</h3><ul class="list"><li>navigate</li><li>openUrl</li><li>callApi</li><li>track</li><li>toast</li><li>reload</li><li>dismiss</li></ul></div>
   </div></div>
 </section>
 
@@ -189,14 +189,14 @@ nav button:disabled { opacity: .35; cursor: default; }
     <li><b>Pick a variant</b>The flag decides per user, and the same user gets the same one</li>
     <li><b>Gather</b>Content, profile and offers load in parallel, 800 ms limit per section</li>
     <li><b>Build and check</b>A template makes the screen, the schema validates it</li>
-    <li><b>Downgrade</b>Components the client lacks become their fallbacks</li>
+    <li><b>Downgrade</b>Components the client lacks are left out</li>
     <li><b>Answer</b>200 with an ETag, or 304 if nothing changed</li>
   </ol></div>
 </section>
 
 <section class="slide" data-split=".5" data-demo="caps" aria-label="Older clients">
   <div class="s"><h2>Older clients get what they can draw</h2>
-  <p>A new component can name a fallback. The server swaps it in when a build does not support the new one.</p>
+  <p>A component a build does not support is left out, by the server and again by the client.</p>
   <div class="controls"></div></div>
 </section>
 
@@ -245,7 +245,7 @@ packages/renderer-web   React components</pre>
   <div class="s mid"><h2>Tech stack</h2><p>TypeScript throughout. Every version is pinned once for the whole repository.</p></div>
   <div class="c mid"><table>
     <tr><td>Server</td><td>Node 26, Hono 4.13, Zod 4.6, undici, cockatiel</td></tr>
-    <tr><td>Web</td><td>Next.js 16.5, React 19.3, Tailwind CSS 4.3, TanStack Query, IndexedDB</td></tr>
+    <tr><td>Web</td><td>Next.js 16.5, React 19.3, json-render, Tailwind CSS 4.3, TanStack Query, IndexedDB</td></tr>
     <tr><td>Shared state</td><td>Redis 8 through ioredis</td></tr>
     <tr><td>Flags</td><td>OpenFeature</td></tr>
     <tr><td>Model</td><td>Vercel AI SDK with Google Gemini, or a mock</td></tr>

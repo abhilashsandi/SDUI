@@ -42,7 +42,9 @@ Exact versions are pinned once, in the `catalog` of `pnpm-workspace.yaml`.
 | Shared state | Redis through ioredis | Redis 8, ioredis 6.1.1 |
 | Web | Next.js (App Router), React | 16.5.0, 19.3.1 |
 | Client data and offline | TanStack Query, IndexedDB through `idb-keyval` | 5.108.5, 6.3.0 |
+| Screen rendering | json-render (`@json-render/react`) inside our own wrapper ([ADR 028](adr/028-json-render.md)) | 0.23.2 |
 | Styling | Tailwind CSS in the web app, shared renderer design tokens | 4.3.5 |
+| JSON playground editor | CodeMirror | 6.0.2 |
 | Logging and telemetry | pino, OpenTelemetry (OTLP traces, Prometheus metrics) | pino 10.4.0 |
 | Tests | Vitest, Testing Library, Playwright | 5.1.2, 16.3.3, 1.65.2 |
 | Lint | ESLint, typescript-eslint | 10.16.0, 8.74.0 |
@@ -77,13 +79,13 @@ SDUI/
 │  │  ├─ content/          screens.json (copy, order), flags.json (rollout)
 │  │  └─ caps/             One published manifest per client build
 │  └─ web/                 Next.js client
-│     ├─ app/              One page per route, plus the gallery
+│     ├─ app/              One page per route, plus the gallery and the JSON playground
 │     ├─ components/       Screen page, notices, toasts, data hook
 │     └─ lib/              API calls, action handlers, last-good cache
 ├─ packages/
 │  ├─ sdui-schema/         The contract: screens, components, actions, tokens
 │  ├─ renderer-core/       Platform-neutral rendering rules, no DOM
-│  ├─ renderer-web/        React DOM components and <Renderer>
+│  ├─ renderer-web/        React DOM components and <Renderer>, around json-render
 │  └─ java-clients/        Clients generated from the OpenAPI specs
 ├─ mocks/                  OpenAPI specs and a fake Java backend
 ├─ e2e/                    Playwright tests
@@ -100,11 +102,13 @@ matters: the BFF and the clients take the screen contract only from `sdui-schema
 
 - **Components (9):** `Stack`, `Text`, `Image`, `Button`, `TextField`, `OfferCard`, `OfferCardV2`,
   `SectionHeader`, `EmptyState`.
-- **Actions (8, a closed set):** `navigate`, `openUrl`, `track`, `reload`, `toast`, `dismiss`,
-  `callApi`, `sequence`.
+- **Format:** Vercel json-render's spec (`root`, `elements`, `state`) inside `spec`, with the
+  screen's metadata around it ([ADR 029](adr/029-json-render-format.md)).
+- **Actions (7, a closed set):** `navigate`, `openUrl`, `track`, `reload`, `toast`, `dismiss`,
+  `callApi`, in json-render's `{ "action", "params" }` shape. A list runs several in order.
 - **No logic or styling in JSON:** no HTML, CSS or pixel values; visual choices are token names.
 - **Older clients:** the client identifies its build with `X-SDUI-Caps`, and the BFF replaces
-  components that build cannot draw with their fallbacks.
+  components that build cannot draw.
 
 ## BFF endpoints
 

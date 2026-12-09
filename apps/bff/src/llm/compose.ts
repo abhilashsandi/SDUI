@@ -1,8 +1,16 @@
-import type { Node, Screen } from '@sdui/schema';
+import type { Screen } from '@sdui/schema';
 import type { SafeOffer } from '../loaders/offers.js';
 import type { SafeProfile } from '../loaders/profile.js';
-import { assembleScreen, button, node, single, type Section as Part } from '../templates/node.js';
-import { offerNodes, type OfferListCopy } from '../templates/offers-section.js';
+import {
+  assembleScreen,
+  button,
+  navigate,
+  node,
+  single,
+  type Node,
+  type Section as Part,
+} from '../templates/node.js';
+import { offerNode, type OfferListCopy } from '../templates/offers-section.js';
 import { pruneSections, type Section } from './sections.js';
 
 export interface ComposeInput {
@@ -30,11 +38,11 @@ const stack = (id: string, direction: 'vertical' | 'horizontal', children: Node[
 };
 
 function cards(ids: readonly string[], { offers, copy }: ComposeInput): Part {
-  const pairs = ids.flatMap((id) => {
+  const found = ids.flatMap((id) => {
     const offer = offers.find((item) => item.id === id);
-    return offer ? [offerNodes(offer, copy)] : [];
+    return offer ? [offerNode(offer, copy)] : [];
   });
-  return { children: pairs.map(([card]) => card.id), nodes: pairs.flat() };
+  return parts(found);
 }
 
 const headed = (header: Node, rest: Part): Part => ({
@@ -66,13 +74,13 @@ const builders: Builders = {
       id,
       'horizontal',
       buttons.map(({ label, route }, index) =>
-        button(`${id}-${index}`, label, { type: 'navigate', route }),
+        button(`${id}-${index}`, label, navigate(route)),
       ),
     ),
   profilePrompt: (id, { message, buttonLabel }) =>
     stack(id, 'vertical', [
       node(`${id}-text`, 'Text', { text: message }),
-      button(`${id}-button`, buttonLabel, { type: 'navigate', route: 'profile' }),
+      button(`${id}-button`, buttonLabel, navigate('profile')),
     ]),
   emptyState: (id, { title, message }) =>
     single(node(id, 'EmptyState', { title, ...(message && { message }) })),

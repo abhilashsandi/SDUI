@@ -64,8 +64,8 @@ flowchart BT
 | Path | What it holds |
 | --- | --- |
 | `packages/sdui-schema` | The only definition of screens, nodes, components, actions and tokens. `@sdui/schema/caps` (Node only) builds caps manifests; `@sdui/schema/contract` is the renderer contract suite |
-| `packages/renderer-core` | Tree planning, fallback and skip rules, action dispatcher, form store, telemetry hooks. No DOM (lint enforced) |
-| `packages/renderer-web` | React DOM components, registry, `<Renderer>` and token stylesheet |
+| `packages/renderer-core` | `sanitizeSpec` (checks a screen before drawing), action handlers for json-render, telemetry hooks. No DOM (lint enforced) |
+| `packages/renderer-web` | React DOM components, registry and token stylesheet. `<Renderer>` draws screens with Vercel's json-render, after our checks ([ADR 029](docs/adr/029-json-render-format.md)) |
 | `packages/java-clients` | Types generated from the OpenAPI specs, plus `openapi-fetch` client factories |
 | `apps/bff` | Middleware, screen, action and preview routes, templates, section loaders, `KvStore`, `CacheStore`, `FlagProvider`, `LlmProvider` and `RateLimiter` |
 | `apps/bff/content/screens.json` | Copy and section order per screen |
@@ -140,6 +140,11 @@ docker stop sdui-test-redis
 developer panel below each screen shows its raw JSON, `rev` and `source`; a production build shows
 it only with `SDUI_DEV_PANEL=true`.
 
+<http://localhost:3000/playground> is an editor for screen JSON with a live preview beside it. It
+explains the line under the cursor, suggests allowed values and points out mistakes. The names and
+values come from `@sdui/schema`; the explanations are in `apps/web/lib/playground/docs.ts`. Nothing
+typed there is saved or sent ([ADR 027](docs/adr/027-json-playground.md)).
+
 [docs/adding-a-renderer.md](docs/adding-a-renderer.md) explains how a React Native/Expo renderer
 plugs into `renderer-core` and runs the renderer contract suite (ADR 025).
 
@@ -208,10 +213,9 @@ pnpm --filter @sdui/mocks prism:profile    # :4012
    Publish it with `pnpm --filter @sdui/web caps:publish` and commit the new file in
    `apps/bff/caps`; keep the old ones (ADR 016). Never add it to the baseline.
 5. Add its contract fixture in `packages/sdui-schema/src/contract/type-cases.ts` and its gallery
-   examples in `apps/web/lib/gallery.ts` (neither compiles without them), and add it to the "every
-   catalog type" test in `Renderer.test.tsx`.
-6. Where a template uses it, give it a `fallback` node that older clients can render.
-7. Update the template's fixtures, bump its `rev`, and review the snapshot diff
+   examples in `apps/web/lib/gallery.ts`, and explain it in `apps/web/lib/playground/docs.ts` (none
+   of these compiles without it). Add it to the "every catalog type" test in `Renderer.test.tsx`.
+6. Update the template's fixtures, bump its `rev`, and review the snapshot diff
    (`pnpm --filter @sdui/bff exec vitest run -u`).
 
 ## Not yet

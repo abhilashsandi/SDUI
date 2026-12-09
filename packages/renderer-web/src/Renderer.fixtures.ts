@@ -1,24 +1,20 @@
 import type { ActionHandlers } from '@sdui/renderer-core';
-import type { ScreenEnvelope } from '@sdui/schema';
+import type { EnvelopeSpec } from '@sdui/schema';
 import { vi } from 'vitest';
 
-export const envelope = (elements: ScreenEnvelope['elements']): ScreenEnvelope => ({
-  schemaVersion: 1,
-  screenId: 'test',
-  rev: '1',
-  source: 'template',
-  presentation: 'screen',
+type Elements = EnvelopeSpec['elements'];
+
+export const spec = (elements: Elements, state?: Record<string, unknown>): EnvelopeSpec => ({
   root: 'root',
-  maxAgeSec: 0,
   elements,
+  ...(state && { state }),
 });
 
-export const stack = (children: string[]) => ({ id: 'root', type: 'Stack', props: {}, children });
+export const stack = (children: string[]) => ({ type: 'Stack', props: {}, children });
 
-export const text = (id: string, extra: object = {}) => ({
-  id,
+export const text = (name: string, extra: object = {}) => ({
   type: 'Text',
-  props: { text: `${id} text` },
+  props: { text: `${name} text` },
   ...extra,
 });
 
@@ -35,25 +31,30 @@ export function handlers(overrides: Partial<ActionHandlers> = {}): ActionHandler
   };
 }
 
-export const formScreen = envelope({
-  root: stack(['name', 'save']),
-  name: {
-    id: 'name',
-    type: 'TextField',
-    props: { formId: 'profile', name: 'displayName', label: 'Display name', value: 'Asha' },
-    on: { submit: { type: 'callApi', endpoint: 'profile.update', formId: 'profile' } },
+const save = {
+  action: 'callApi',
+  params: {
+    endpoint: 'profile.update',
+    formId: 'profile',
+    body: { displayName: { $state: '/profile/displayName' } },
   },
-  save: {
-    id: 'save',
-    type: 'Button',
-    props: { label: 'Save' },
-    on: {
-      press: {
-        type: 'callApi',
-        endpoint: 'profile.update',
+  onError: { action: 'toast', params: { message: 'Not saved' } },
+};
+
+export const formSpec = spec(
+  {
+    root: stack(['name', 'save']),
+    name: {
+      type: 'TextField',
+      props: {
         formId: 'profile',
-        onError: [{ type: 'toast', message: 'Not saved' }],
+        name: 'displayName',
+        label: 'Display name',
+        value: { $bindState: '/profile/displayName' },
       },
+      on: { submit: save },
     },
+    save: { type: 'Button', props: { label: 'Save' }, on: { press: save } },
   },
-});
+  { profile: { displayName: 'Asha' } },
+);

@@ -83,7 +83,7 @@ test('asks for an update, and drops the saved copy', async ({ page, bff }) => {
   await page.route('**/v1/screens/home', (route) =>
     route.fulfill({
       headers: { 'access-control-allow-origin': new URL(page.url()).origin },
-      json: { schemaVersion: 1, status: 'update_required', screenId: 'home' },
+      json: { schemaVersion: 2, status: 'update_required', screenId: 'home' },
     }),
   );
   await page.reload();

@@ -1,6 +1,6 @@
 # ADR 010: A screen is a tree, and clients read it leniently
 
-Status: accepted (Phase 1)
+Status: accepted (Phase 1). Superseded in part by ADR 029: screens now use json-render's format.
 
 ## Decision
 

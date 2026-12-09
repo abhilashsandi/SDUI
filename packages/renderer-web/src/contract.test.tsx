@@ -14,12 +14,12 @@ import type { Registry } from './types.js';
 afterEach(cleanup);
 
 const handlersFor = (host: ContractHost): ActionHandlers => ({
-  navigate: (route, params) => host.perform({ type: 'navigate', route, params }),
-  openUrl: (url) => host.perform({ type: 'openUrl', url }),
-  track: (event, properties) => host.perform({ type: 'track', event, properties }),
-  reload: () => host.perform({ type: 'reload' }),
-  toast: (message, color) => host.perform({ type: 'toast', message, color }),
-  dismiss: () => host.perform({ type: 'dismiss' }),
+  navigate: (route, params) => host.perform({ action: 'navigate', params: { route, params } }),
+  openUrl: (url) => host.perform({ action: 'openUrl', params: { url } }),
+  track: (event, properties) => host.perform({ action: 'track', params: { event, properties } }),
+  reload: () => host.perform({ action: 'reload' }),
+  toast: (message, color) => host.perform({ action: 'toast', params: { message, color } }),
+  dismiss: () => host.perform({ action: 'dismiss' }),
   callApi: (endpoint, body) => host.callApi(endpoint, body),
 });
 
@@ -46,7 +46,7 @@ const webAdapter: RendererAdapter = {
     const components: Registry = failingType ? { ...registry, [failingType]: failing } : registry;
     const view = render(
       <Renderer
-        screen={screen}
+        spec={screen.spec}
         registry={components}
         handlers={handlersFor(host)}
         telemetry={host.report}

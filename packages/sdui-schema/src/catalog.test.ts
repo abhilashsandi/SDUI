@@ -10,7 +10,14 @@ const valid: Record<string, Record<string, unknown>> = {
   Text: { text: 'Hello', typography: 'body', color: 'muted' },
   Image: { url: cdn, alt: 'A', aspect: 'wide' },
   Button: { label: 'Go', emphasis: 'primary' },
-  TextField: { formId: 'f', name: 'email', label: 'Email', required: true, pattern: '.+@.+' },
+  TextField: {
+    formId: 'f',
+    name: 'email',
+    label: 'Email',
+    value: { $bindState: '/f/email' },
+    required: true,
+    pattern: '.+@.+',
+  },
   OfferCard: offer,
   OfferCardV2: { ...offer, imageUrl: cdn, badge: 'New' },
   SectionHeader: { title: 'Offers' },
@@ -30,6 +37,9 @@ describe('validateProps', () => {
     ['an unknown prop', 'Text', { text: 'x', style: { margin: 0 } }],
     ['a class name', 'Button', { label: 'Go', className: 'btn' }],
     ['an invalid pattern', 'TextField', { formId: 'f', name: 'n', label: 'N', pattern: '(' }],
+    ['a read-only state value', 'TextField', { formId: 'f', name: 'n', label: 'N', value: { $state: '/f/n' } }],
+    ['a bad state path', 'TextField', { formId: 'f', name: 'n', label: 'N', value: { $bindState: 'f.n' } }],
+    ['state in another prop', 'Text', { text: { $state: '/a' } }],
   ])('rejects %s (INV-18)', (_name, type, props) => {
     expect(validateProps(type, props).success).toBe(false);
   });

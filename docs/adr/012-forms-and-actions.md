@@ -1,6 +1,6 @@
 # ADR 012: Forms, actions and analytics
 
-Status: accepted (Phase 1)
+Status: accepted (Phase 1). Superseded in part by ADR 029: screens now use json-render's format.
 
 ## Decision
 

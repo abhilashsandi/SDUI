@@ -9,7 +9,7 @@ import { jwt, setup } from '../test-app.fixtures.js';
 const PATH = '/v1/screens/home/generated';
 const read = async (response: Response) => Screen.parse(await response.json());
 const texts = (screen: Screen) =>
-  Object.values(screen.elements).map((node) => node.props.title ?? node.props.text);
+  Object.values(screen.spec.elements).map((node) => node.props.title ?? node.props.text);
 const reasons = (lines: Record<string, unknown>[]) =>
   lines.filter((line) => line.msg === 'served the template').map((line) => line.reason);
 const greeting = { type: 'greeting', salutation: 'Hello' };
@@ -25,18 +25,17 @@ describe('GET /v1/screens/:id/generated', () => {
     const screen = await read(response);
     expect(screen.source).toBe('llm');
     expect(texts(screen)).toContain('Good to see you again, Asha');
-    expect(screen.elements['card:offer-coffee']?.type).toBe('OfferCardV2');
+    expect(screen.spec.elements['card:offer-coffee']?.type).toBe('OfferCardV2');
 
     const again = await authorized(PATH, { headers: { 'if-none-match': etag } });
     expect(again.status).toBe(304);
   });
 
-  it('downgrades for a client without caps', async () => {
+  it('serves the baseline catalog to a client without caps', async () => {
     const { authorized } = setup();
     const screen = await read(await authorized(PATH, { headers: { 'x-sdui-caps': '' } }));
-    const types = Object.values(screen.elements).map((node) => node.type);
-    expect(types).toContain('OfferCard');
-    expect(types).not.toContain('OfferCardV2');
+    const types = Object.values(screen.spec.elements).map((node) => node.type);
+    expect(types).toContain('OfferCardV2');
   });
 
   it('arranges the offers screen, and has no generated form of the others', async () => {
@@ -170,7 +169,7 @@ describe('GET /v1/screens/:id/generated', () => {
     const screen = await read(await authorized(PATH));
     expect(screen.source).toBe('llm');
     expect(JSON.stringify(screen)).not.toMatch(/yacht|Made up|Again/);
-    expect(screen.elements.root?.children).toEqual(['s0', 'card:offer-coffee']);
+    expect(screen.spec.elements.root?.children).toEqual(['s0', 'card:offer-coffee']);
     expect(lines.find((line) => line.dropped)).toMatchObject({ dropped: 3 });
   });
 

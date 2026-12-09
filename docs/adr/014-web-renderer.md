@@ -1,6 +1,6 @@
 # ADR 014: Web renderer, and Phase 1 deviations
 
-Status: accepted (Phase 1)
+Status: accepted (Phase 1). ADR 028 replaces the tree rendering with json-render; the rest holds.
 
 ## Decision
 

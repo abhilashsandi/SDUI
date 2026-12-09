@@ -1,36 +1,15 @@
 'use client';
 
-import type { ActionHandlers } from '@sdui/renderer-core';
 import { webRegistry } from '../lib/web-registry';
 import { Renderer } from '@sdui/renderer-web';
-import { useSyncExternalStore } from 'react';
 import { galleryScreens } from '../lib/gallery';
 import { consoleTelemetry } from '../lib/telemetry';
-import { useToast } from './toaster';
-
-const never = () => () => {};
+import { useAnnouncedActions, useInteractive } from './announced-actions';
 
 /** Every catalog type, rendered by the real renderer. Actions are only announced. */
 export function Gallery() {
-  const toast = useToast();
-  // False in server HTML and during hydration: controls do not respond until then.
-  const interactive = useSyncExternalStore(
-    never,
-    () => true,
-    () => false,
-  );
-  const handlers: ActionHandlers = {
-    navigate: (route) => toast(`Action: navigate to ${route}`),
-    openUrl: (url) => toast(`Action: open ${url}`),
-    track: (event) => toast(`Action: track ${event}`),
-    reload: () => toast('Action: reload'),
-    toast,
-    dismiss: () => toast('Action: dismiss'),
-    callApi: async (endpoint) => {
-      toast(`Action: call ${endpoint}`);
-      return { ok: true };
-    },
-  };
+  const interactive = useInteractive();
+  const handlers = useAnnouncedActions();
 
   return (
     <main data-interactive={interactive} className="gallery">
@@ -40,7 +19,7 @@ export function Gallery() {
           <h2 id={`gallery-${type}`} className="gallery-type">
             {type}
           </h2>
-          <Renderer registry={webRegistry} screen={screen} handlers={handlers} telemetry={consoleTelemetry} />
+          <Renderer registry={webRegistry} spec={screen.spec} handlers={handlers} telemetry={consoleTelemetry} />
         </section>
       ))}
     </main>

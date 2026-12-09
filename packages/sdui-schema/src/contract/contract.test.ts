@@ -31,15 +31,15 @@ async function passing(renderer: RendererAdapter): Promise<string[]> {
 describe('renderer contract suite', () => {
   const names = rendererContractCases().map((item) => item.name);
 
-  it('has a case for every catalog type and all eight action types', () => {
+  it('has a case for every catalog type and all seven actions', () => {
     for (const type of COMPONENT_TYPES) expect(names).toContain(`renders the catalog type ${type}`);
-    expect(names.filter((name) => name.startsWith('performs the action '))).toHaveLength(8);
+    expect(names.filter((name) => name.startsWith('performs the action '))).toHaveLength(7);
     expect(new Set(names).size).toBe(names.length);
   });
 
   it.each([
     ['componentTypes', 'renders the catalog type Carousel', 'has no contract fixture'],
-    ['actionTypes', 'performs the action share', 'has no contract fixture'],
+    ['actionNames', 'performs the action share', 'has no contract fixture'],
   ])('fails for a type without a fixture (%s)', async (option, name, message) => {
     const type = name.split(' ').at(-1) as string;
     const added = rendererContractCases({ [option]: [type] }).find((item) => item.name === name);
@@ -50,9 +50,9 @@ describe('renderer contract suite', () => {
     expect(await passing(adapter(() => ''))).toEqual([]);
   });
 
-  it('fails the fallback cases for a renderer that shows every string it is given', async () => {
-    const passed = await passing(adapter((screen) => JSON.stringify(screen.elements)));
-    expect(passed.filter((name) => /fallback|skips|throwing/.test(name))).toEqual([]);
+  it('fails the robustness cases for a renderer that shows every string it is given', async () => {
+    const passed = await passing(adapter((screen) => JSON.stringify(screen.spec.elements)));
+    expect(passed.filter((name) => /skips|throwing|reachable/.test(name))).toEqual([]);
   });
 
   it('is not part of the main entry point', () => {

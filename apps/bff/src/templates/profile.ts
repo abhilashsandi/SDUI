@@ -1,7 +1,7 @@
 import type { Action, Screen } from '@sdui/schema';
 import type { ScreenContent } from '../content/schema.js';
 import { DISPLAY_NAME_MAX, type SafeProfile } from '../loaders/profile.js';
-import { assembleScreen, button, node, single, type Section } from './node.js';
+import { assembleScreen, button, navigate, node, single, type Section } from './node.js';
 
 export const PROFILE_TEMPLATE_REV = 'profile-2';
 
@@ -10,11 +10,18 @@ export function buildProfile(
   { sections, copy }: ScreenContent<'profile'>,
 ): Screen {
   const save: Action = {
-    type: 'callApi',
-    endpoint: 'profile.update',
-    formId: 'profile',
-    onSuccess: [{ type: 'toast', message: copy.savedToast, color: 'success' }, { type: 'reload' }],
-    onError: [{ type: 'toast', message: copy.failedToast, color: 'danger' }],
+    action: 'callApi',
+    params: {
+      endpoint: 'profile.update',
+      formId: 'profile',
+      body: { displayName: { $state: '/profile/displayName' } },
+    },
+    onSuccess: {
+      action: 'toast',
+      params: { message: copy.savedToast, color: 'success' },
+      onSuccess: { action: 'reload' },
+    },
+    onError: { action: 'toast', params: { message: copy.failedToast, color: 'danger' } },
   };
 
   const form = (): Section => {
@@ -33,25 +40,26 @@ export function buildProfile(
         formId: 'profile',
         name: 'displayName',
         label: copy.nameLabel,
-        value: profile.displayName,
+        value: { $bindState: '/profile/displayName' },
         required: true,
         maxLength: DISPLAY_NAME_MAX,
       },
-      // A client that cannot show the form must ask for an update (INV-7).
-      { on: { submit: save }, critical: true },
+      { on: { submit: save } },
     );
-    const submit = { ...button('profile-save', copy.saveButton, save, 'primary'), critical: true };
+    const submit = button('profile-save', copy.saveButton, save, 'primary');
     return { children: [header.id, name.id, submit.id], nodes: [header, name, submit] };
   };
 
   const build: Record<(typeof sections)[number], () => Section> = {
     form,
     home: () =>
-      single(button('home-button', copy.homeButton, { type: 'navigate', route: 'home' })),
+      single(button('home-button', copy.homeButton, navigate('home'))),
   };
+  // What the user types goes into state, and Save sends it from there.
   return assembleScreen(
     'profile',
     PROFILE_TEMPLATE_REV,
     sections.map((name) => build[name]()),
+    profile && { profile: { displayName: profile.displayName } },
   );
 }

@@ -1,7 +1,7 @@
 import type { Screen } from '@sdui/schema';
 import type { ScreenContent } from '../content/schema.js';
 import type { SafeOffer } from '../loaders/offers.js';
-import { assembleScreen, button, node, single, type Section } from './node.js';
+import { assembleScreen, button, navigate, node, single, type Section } from './node.js';
 
 export const OFFER_DETAIL_TEMPLATE_REV = 'offerDetail-1';
 
@@ -49,21 +49,27 @@ export function buildOfferDetail(
               'offer-claim',
               copy.claimButton,
               {
-                type: 'callApi',
-                endpoint: 'offers.claim',
-                payload: { offerId: found.id },
-                onSuccess: [
-                  { type: 'track', event: 'offer_claimed', properties: { offerId: found.id } },
-                  { type: 'toast', message: copy.claimedToast, color: 'success' },
-                ],
-                onError: [{ type: 'toast', message: copy.claimFailedToast, color: 'danger' }],
+                action: 'callApi',
+                params: { endpoint: 'offers.claim', body: { offerId: found.id } },
+                onSuccess: {
+                  action: 'track',
+                  params: { event: 'offer_claimed', properties: { offerId: found.id } },
+                  onSuccess: {
+                    action: 'toast',
+                    params: { message: copy.claimedToast, color: 'success' },
+                  },
+                },
+                onError: {
+                  action: 'toast',
+                  params: { message: copy.claimFailedToast, color: 'danger' },
+                },
               },
               'primary',
             ),
           )
         : none,
     back: () =>
-      single(button('back-button', copy.backButton, { type: 'navigate', route: 'offers' })),
+      single(button('back-button', copy.backButton, navigate('offers'))),
   };
   const body = sections.map((name) => build[name]());
   return assembleScreen(

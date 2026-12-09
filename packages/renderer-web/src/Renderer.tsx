@@ -1,70 +1,88 @@
 'use client';
 
+import { createStateStore, JSONUIProvider, Renderer as JsonRenderer, type ComponentRegistry, type Spec } from '@json-render/react';
 import {
-  createDispatcher,
-  createFormStore,
-  planScreen,
+  createActionHandlers,
   safeTelemetry,
+  sanitizeSpec,
+  stateChanges,
   type ActionHandlers,
   type Telemetry,
 } from '@sdui/renderer-core';
-import type { ScreenEnvelope } from '@sdui/schema';
+import type { EnvelopeSpec } from '@sdui/schema';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { RendererContext } from './context.js';
-import { Node } from './Node.js';
+import { NAME_KEY, Node } from './Node.js';
 import { registry as defaultRegistry } from './registry.js';
 import type { Registry } from './types.js';
 
 export interface RendererProps {
-  screen: ScreenEnvelope;
+  /** The screen's json-render spec: `screen.spec` from the BFF. */
+  spec: EnvelopeSpec;
   handlers: ActionHandlers;
   telemetry?: Telemetry;
   registry?: Registry;
 }
 
+/**
+ * Draws a screen with json-render. Around it: `sanitizeSpec` removes what this client cannot
+ * draw, our action handlers run what the user does, and json-render's state store holds forms.
+ */
 export function Renderer(props: RendererProps) {
-  const { screen, registry = defaultRegistry } = props;
-  const plan = useMemo(
-    () => planScreen(screen, (type) => Object.hasOwn(registry, type)),
-    [screen, registry],
+  const { spec, registry = defaultRegistry } = props;
+  const safe = useMemo(() => sanitizeSpec(spec, (type) => Object.hasOwn(registry, type)), [spec, registry]);
+  const jsonSpec = useMemo<Spec | null>(() => {
+    if (safe.root === undefined) return null;
+    // Each element carries its name, for telemetry.
+    const elements = Object.fromEntries(
+      Object.entries(safe.elements).map(([name, element]) => [name, { ...element, [NAME_KEY]: name }]),
+    );
+    return { root: safe.root, elements } as Spec;
+  }, [safe]);
+  const components = useMemo<ComponentRegistry>(
+    () => Object.fromEntries(Object.keys(registry).map((type) => [type, Node])),
+    [registry],
   );
 
-  // The latest callbacks, so the dispatcher and its pending calls survive re-renders.
+  // The latest callbacks, so the handlers and their pending calls survive re-renders.
   const latest = useRef(props);
   useLayoutEffect(() => {
     latest.current = props;
   });
 
-  const [{ forms, dispatch, telemetry }] = useState(() => {
+  // json-render keeps the handlers of its first render, so these never change.
+  const [{ store, telemetry, handlers }] = useState(() => {
     const report: Telemetry = (event) => safeTelemetry(latest.current.telemetry)(event);
-    const store = createFormStore(plan.fields);
+    const state = createStateStore(structuredClone(safe.state));
     return {
-      forms: store,
+      store: state,
       telemetry: report,
-      dispatch: createDispatcher({
-        forms: store,
-        telemetry: report,
-        handlers: lazyHandlers(() => latest.current.handlers),
-      }),
+      handlers: createActionHandlers({ state, telemetry: report, handlers: lazyHandlers(() => latest.current.handlers) }),
     };
   });
 
+  // A new screen updates what the server changed in state, and keeps what the user typed.
+  const serverState = useRef(safe.state);
   useEffect(() => {
-    forms.setFields(plan.fields);
-    plan.issues.forEach(telemetry);
-  }, [plan, forms, telemetry]);
+    const changes = stateChanges(serverState.current, safe.state);
+    serverState.current = safe.state;
+    if (Object.keys(changes).length > 0) store.update(changes);
+  }, [safe.state, store]);
 
-  const value = useMemo(
-    () => ({ plan, registry, forms, dispatch, telemetry }),
-    [plan, registry, forms, dispatch, telemetry],
-  );
+  useEffect(() => {
+    safe.issues.forEach(telemetry);
+  }, [safe, telemetry]);
+
+  const value = useMemo(() => ({ registry, telemetry }), [registry, telemetry]);
 
   return (
     <RendererContext value={value}>
-      {plan.root === undefined ? (
+      {jsonSpec === null ? (
         <p role="status">There is nothing to show on this screen.</p>
       ) : (
-        <Node id={plan.root} />
+        <JSONUIProvider registry={components} store={store} handlers={handlers}>
+          <JsonRenderer spec={jsonSpec} registry={components} />
+        </JSONUIProvider>
       )}
     </RendererContext>
   );

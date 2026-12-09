@@ -18,7 +18,7 @@ describe('manifest registry', () => {
   it('knows the baseline without a file', async () => {
     const registry = createFileManifestRegistry(join(tmpdir(), 'nowhere'), logger);
     expect(await registry.find(BASELINE.hash)).toEqual(BASELINE);
-    expect(BASELINE.components).not.toContain('OfferCardV2');
+    expect(BASELINE.schemaVersion).toBe(2);
   });
 
   it('picks up a manifest published later, and refuses tampered or odd ones', async () => {

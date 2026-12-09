@@ -6,14 +6,13 @@ import { createLastGood } from './last-good';
 import { screenQuery } from './screen-query';
 
 const screen = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   screenId: 'home',
   rev: '1',
   source: 'template',
   presentation: 'screen',
-  root: 'root',
   maxAgeSec: 60,
-  elements: {},
+  spec: { root: 'root', elements: {} },
 };
 
 const token = (sub: string) => `x.${Buffer.from(JSON.stringify({ sub })).toString('base64url')}.y`;
@@ -94,7 +93,7 @@ describe('last-good screen (CAP-7)', () => {
   it('is not saved for update_required', async () => {
     const { items, storage } = memory();
     const respond = () =>
-      Response.json({ schemaVersion: 1, status: 'update_required', screenId: 'home' });
+      Response.json({ schemaVersion: 2, status: 'update_required', screenId: 'home' });
     await expect(visit(storage, { respond }).load()).rejects.toBeInstanceOf(UpdateRequiredError);
     await later();
     expect(items.size).toBe(0);

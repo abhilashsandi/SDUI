@@ -43,7 +43,7 @@ sequenceDiagram
   end
   route->>route: call build template, then Screen.parse
   route->>route: call downgrade(screen, caps)
-  alt unsupported critical node, no fallback
+  alt client built for an older schema, or root unsupported
     route-->>client: HTTP 200 update_required<br/>Cache-Control: no-store
   else If-None-Match equals the new ETag
     route-->>client: HTTP 304, ETag<br/>Cache-Control: private, no-cache

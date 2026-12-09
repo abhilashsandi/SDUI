@@ -20,9 +20,8 @@ const offer = {
   ctaLabel: 'View offer',
 };
 const view: Action = {
-  type: 'navigate',
-  route: 'offerDetail',
-  params: { offerId: offer.offerId },
+  action: 'navigate',
+  params: { route: 'offerDetail', params: { offerId: offer.offerId } },
 };
 
 /** Sample props per catalog type. A new type does not compile until it has some. */
@@ -40,9 +39,9 @@ const examples: { [T in ComponentType]: Example<T>[] } = {
   ],
   Image: [{ props: { url: image, alt: 'A sample picture', aspect: 'banner' } }],
   Button: [
-    { props: { label: 'Primary' }, press: { type: 'toast', message: 'Primary pressed' } },
-    { props: { label: 'Secondary', emphasis: 'secondary' }, press: { type: 'reload' } },
-    { props: { label: 'Tertiary', emphasis: 'tertiary' }, press: { type: 'dismiss' } },
+    { props: { label: 'Primary' }, press: { action: 'toast', params: { message: 'Primary pressed' } } },
+    { props: { label: 'Secondary', emphasis: 'secondary' }, press: { action: 'reload' } },
+    { props: { label: 'Tertiary', emphasis: 'tertiary' }, press: { action: 'dismiss' } },
     { props: { label: 'Disabled', disabled: true } },
   ],
   TextField: [
@@ -51,6 +50,7 @@ const examples: { [T in ComponentType]: Example<T>[] } = {
         formId: 'gallery',
         name: 'displayName',
         label: 'Display name',
+        value: { $bindState: '/gallery/displayName' },
         placeholder: 'Your name',
         required: true,
         maxLength: 40,
@@ -68,35 +68,38 @@ const examples: { [T in ComponentType]: Example<T>[] } = {
   EmptyState: [{ props: { title: 'Nothing here yet', message: 'Come back later.' } }],
 };
 
-type Elements = Screen['elements'];
+type Elements = Screen['spec']['elements'];
 
 /** A small valid screen showing every example of one type. */
 function screenFor(type: ComponentType): Screen {
   const elements: Elements = {};
   const ids = examples[type].map(({ props, press }, index) => {
     const id = `${type}-${index}`;
-    elements[id] = { id, type, props, ...(press && { on: { press } }) };
+    elements[id] = { type, props, ...(press && { on: { press } }) } as Elements[string];
     // A stack needs something to arrange.
     if (type === 'Stack') {
       const children = ['First', 'Second'].map((text) => {
         const child = `${id}-${text}`;
-        elements[child] = { id: child, type: 'Text', props: { text } };
+        elements[child] = { type: 'Text', props: { text } };
         return child;
       });
-      elements[id].children = children;
+      (elements[id] as Elements[string]).children = children;
     }
     return id;
   });
-  elements.root = { id: 'root', type: 'Stack', props: { gap: 'md' }, children: ids };
+  elements.root = { type: 'Stack', props: { gap: 'md' }, children: ids };
   return {
     schemaVersion: SCHEMA_VERSION,
     screenId: `gallery-${type}`,
     rev: '1',
     source: 'template',
     presentation: 'screen',
-    root: 'root',
     maxAgeSec: 0,
-    elements,
+    spec: {
+      root: 'root',
+      elements,
+      ...(type === 'TextField' && { state: { gallery: { displayName: '' } } }),
+    },
   };
 }
 

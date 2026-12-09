@@ -9,8 +9,8 @@ async function home(context: Context, query = '') {
   expect(response.status).toBe(200);
   const screen = Screen.parse(await response.json());
   return {
-    greeting: screen.elements.greeting?.props.text,
-    offers: screen.elements['card:offer-coffee'] ? 'shown' : 'degraded',
+    greeting: screen.spec.elements.greeting?.props.text,
+    offers: screen.spec.elements['card:offer-coffee'] ? 'shown' : 'degraded',
   };
 }
 
@@ -65,7 +65,7 @@ describe('section resilience (CAP-7)', () => {
       await context.authorized('/v1/screens/offerDetail?offerId=missing');
     }
     const response = await context.authorized('/v1/screens/offerDetail?offerId=offer-coffee');
-    expect(Screen.parse(await response.json()).elements['offer-title']).toBeDefined();
+    expect(Screen.parse(await response.json()).spec.elements['offer-title']).toBeDefined();
   });
 
   it('ignores fault injection without the dev tools', async () => {

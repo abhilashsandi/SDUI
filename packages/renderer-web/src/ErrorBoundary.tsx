@@ -3,7 +3,6 @@ import { Component, type ReactNode } from 'react';
 interface Props {
   /** A new value (a new screen) gives the node another try. */
   resetKey: unknown;
-  replacement: ReactNode;
   onError(error: unknown): void;
   children: ReactNode;
 }
@@ -30,6 +29,6 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   override render() {
-    return this.state.failed ? this.props.replacement : this.props.children;
+    return this.state.failed ? null : this.props.children;
   }
 }

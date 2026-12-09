@@ -43,8 +43,12 @@ function createBff() {
           METRICS_PORT: '0',
         },
       });
-      for (let tries = 0; !(await answers()); tries += 1) {
-        if (tries > 100 || child.exitCode !== null) throw new Error('the BFF did not start');
+      // A cold start on a busy computer can take more than 10 seconds.
+      const deadline = Date.now() + 50_000;
+      while (!(await answers())) {
+        if (Date.now() > deadline || child.exitCode !== null) {
+          throw new Error('the BFF did not start');
+        }
         await new Promise((resolve) => setTimeout(resolve, 100));
       }
     },
@@ -67,7 +71,7 @@ export const test = base.extend<object, { bff: ReturnType<typeof createBff> }>({
       await use(bff);
       await bff.stop();
     },
-    { scope: 'worker', auto: true },
+    { scope: 'worker', auto: true, timeout: 60_000 },
   ],
 });
 export { expect, type Page } from '@playwright/test';

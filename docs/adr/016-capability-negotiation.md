@@ -1,6 +1,6 @@
 # ADR 016: Capability negotiation and `update_required`
 
-Status: accepted (Phase 2)
+Status: accepted (Phase 2). Superseded in part by ADR 029: screens now use json-render's format.
 
 ## Decision
 

@@ -19,8 +19,8 @@ export interface RenderContext<P> {
 }
 
 /**
- * A plain function, not a component: it must not call hooks. `<Node>` calls it inside a
- * `try`, so a failing node is contained during server rendering too.
+ * A plain function, not a component: it must not call hooks. `<Node>`, our json-render component,
+ * calls it inside a `try`, so a failing node is contained during server rendering too.
  */
 export type RenderNode<P> = (context: RenderContext<P>) => ReactNode;
 

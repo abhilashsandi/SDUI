@@ -75,7 +75,7 @@ export function ScreenView(props: ScreenViewProps) {
           )}
           <Renderer registry={webRegistry}
             key={key}
-            screen={screen}
+            spec={screen.spec}
             handlers={handlers}
             telemetry={consoleTelemetry}
           />

@@ -1,30 +1,35 @@
-import type { ScreenEnvelope } from '../screen.js';
+import type { EnvelopeElement, ScreenEnvelope } from '../screen.js';
+import { SCHEMA_VERSION } from '../version.js';
 
-export type Element = ScreenEnvelope['elements'][string];
+export type Element = EnvelopeElement;
+export type Elements = Record<string, Element>;
 
-export const text = (id: string, value: string, extra: Partial<Element> = {}): Element => ({
-  id,
+export const text = (value: string, extra: Partial<Element> = {}): Element => ({
   type: 'Text',
   props: { text: value },
   ...extra,
 });
 
-/** A screen whose root stacks `children`; `others` are reachable only as children or fallbacks. */
-export function screenOf(children: Element[], others: Element[] = []): ScreenEnvelope {
-  const root: Element = {
-    id: 'root',
-    type: 'Stack',
-    props: {},
-    children: children.map((child) => child.id),
-  };
+/**
+ * A screen whose root stacks the elements named in `children`, in order. `elements` holds them
+ * and anything they refer to.
+ */
+export function screenOf(
+  children: string[],
+  elements: Elements,
+  state?: Record<string, unknown>,
+): ScreenEnvelope {
   return {
-    schemaVersion: 1,
+    schemaVersion: SCHEMA_VERSION,
     screenId: 'contract',
     rev: '1',
     source: 'template',
     presentation: 'screen',
-    root: 'root',
     maxAgeSec: 0,
-    elements: Object.fromEntries([root, ...children, ...others].map((node) => [node.id, node])),
+    spec: {
+      root: 'root',
+      elements: { root: { type: 'Stack', props: {}, children }, ...elements },
+      ...(state && { state }),
+    },
   };
 }

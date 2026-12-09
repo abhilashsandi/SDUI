@@ -2,7 +2,7 @@ import type { Screen } from '@sdui/schema';
 import type { ScreenContent } from '../content/schema.js';
 import type { SafeOffer } from '../loaders/offers.js';
 import type { SafeProfile } from '../loaders/profile.js';
-import { assembleScreen, button, node, single, type Section } from './node.js';
+import { assembleScreen, button, navigate, node, single, type Section } from './node.js';
 import { offersSection } from './offers-section.js';
 
 export interface HomeInput {
@@ -42,7 +42,7 @@ export function buildHome(
       const all = button(
         'offers-all',
         copy.allOffersButton,
-        { type: 'navigate', route: 'offers' },
+        navigate('offers'),
         variant === 'b' ? 'primary' : 'secondary',
       );
       const [header = all.id, ...rest] = list.children;
@@ -52,7 +52,7 @@ export function buildHome(
     },
     profile: () =>
       single(
-        button('profile-button', copy.profileButton, { type: 'navigate', route: 'profile' }),
+        button('profile-button', copy.profileButton, navigate('profile')),
       ),
   };
   return assembleScreen(

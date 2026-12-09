@@ -55,7 +55,7 @@ export async function withScreen(
     host: {
       perform: (action) => void performed.push(action),
       callApi: async (endpoint, callBody) => {
-        performed.push({ type: 'callApi', endpoint, body: callBody });
+        performed.push({ action: 'callApi', endpoint, body: callBody });
         return outcome;
       },
       report: (event) => void events.push(event),

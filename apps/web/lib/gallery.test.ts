@@ -1,4 +1,4 @@
-import { planScreen } from '@sdui/renderer-core';
+import { sanitizeSpec } from '@sdui/renderer-core';
 import { COMPONENT_TYPES, Screen } from '@sdui/schema';
 import { describe, expect, it } from 'vitest';
 import { galleryScreens } from './gallery';
@@ -10,8 +10,8 @@ describe('gallery', () => {
 
   it.each(galleryScreens)('$type is a valid screen that renders in full', ({ type, screen }) => {
     expect(Screen.parse(screen)).toBeTruthy();
-    const plan = planScreen(screen, () => true);
-    expect(plan.issues).toEqual([]);
-    expect([...plan.nodes.values()].some((node) => node.type === type)).toBe(true);
+    const safe = sanitizeSpec(screen.spec, () => true);
+    expect(safe.issues).toEqual([]);
+    expect(Object.values(safe.elements).some((element) => element.type === type)).toBe(true);
   });
 });

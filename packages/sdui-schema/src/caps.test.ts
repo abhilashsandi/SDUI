@@ -11,6 +11,6 @@ describe('caps manifest', () => {
   it('changes the hash when the list or schema version changes', () => {
     expect(createCapsManifest(['Text', 'Stack']).hash).not.toBe(base.hash);
     expect(createCapsManifest(['Text', 'Stack', 'Button', 'Image']).hash).not.toBe(base.hash);
-    expect(createCapsManifest(base.components, 2).hash).not.toBe(base.hash);
+    expect(createCapsManifest(base.components, base.schemaVersion + 1).hash).not.toBe(base.hash);
   });
 });

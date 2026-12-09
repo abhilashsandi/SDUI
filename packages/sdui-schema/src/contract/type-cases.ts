@@ -1,15 +1,15 @@
-import type { BasicAction } from '../actions.js';
 import type { ComponentProps, ComponentType } from '../catalog.js';
 import { validateProps } from '../validate-props.js';
 import type { ContractCase } from './adapter.js';
 import { check, withScreen } from './harness.js';
-import { screenOf, text, type Element } from './screens.js';
+import { screenOf, text, type Elements } from './screens.js';
 
 interface TypeFixture<T extends ComponentType> {
   props: ComponentProps<T>;
   /** What the user must be able to perceive, in order. */
   shows: string[];
-  children?: Element[];
+  children?: Elements;
+  state?: Record<string, unknown>;
   /** For pressable types: the name of the control that runs `on.press`. */
   pressLabel?: string;
 }
@@ -25,7 +25,7 @@ const offer = {
 const fixtures: { [T in ComponentType]: TypeFixture<T> } = {
   Stack: {
     props: { direction: 'horizontal', gap: 'sm' },
-    children: [text('inner', 'Contract stacked text')],
+    children: { inner: text('Contract stacked text') },
     shows: ['Contract stacked text'],
   },
   Text: { props: { text: 'Contract plain text' }, shows: ['Contract plain text'] },
@@ -39,7 +39,8 @@ const fixtures: { [T in ComponentType]: TypeFixture<T> } = {
     pressLabel: 'Contract button',
   },
   TextField: {
-    props: { formId: 'f', name: 'n', label: 'Contract field', value: 'Contract value' },
+    props: { formId: 'f', name: 'n', label: 'Contract field', value: { $bindState: '/f/n' } },
+    state: { f: { n: 'Contract value' } },
     shows: ['Contract field', 'Contract value'],
   },
   OfferCard: {
@@ -63,7 +64,7 @@ const fixtures: { [T in ComponentType]: TypeFixture<T> } = {
 };
 
 const FAILURES = ['node_unsupported', 'node_invalid', 'node_dropped', 'node_error'];
-const press: BasicAction = { type: 'toast', message: 'Contract pressed' };
+const press = { action: 'toast', params: { message: 'Contract pressed' } };
 
 function typeCase(type: string): ContractCase {
   return {
@@ -75,21 +76,24 @@ function typeCase(type: string): ContractCase {
       check(!!fixture, `catalog type "${type}" has no contract fixture`);
       check(validateProps(type, fixture.props).success, `the "${type}" fixture is not valid`);
 
-      const subject: Element = {
-        id: 'subject',
+      const subject = {
         type,
         props: fixture.props as Record<string, unknown>,
-        fallback: 'spare',
-        ...(fixture.children && { children: fixture.children.map((child) => child.id) }),
+        ...(fixture.children && { children: Object.keys(fixture.children) }),
         ...(fixture.pressLabel && { on: { press } }),
       };
       const envelope = screenOf(
-        [text('before', 'Contract before'), subject, text('after', 'Contract after')],
-        [text('spare', 'Contract spare'), ...(fixture.children ?? [])],
+        ['before', 'subject', 'after'],
+        {
+          before: text('Contract before'),
+          subject,
+          after: text('Contract after'),
+          ...fixture.children,
+        },
+        fixture.state,
       );
       await withScreen(adapter, envelope, {}, async (run) => {
         run.shows('Contract before', ...fixture.shows, 'Contract after');
-        run.hides('Contract spare');
         check(
           !run.events.some((event) => FAILURES.includes(event.type)),
           `"${type}" was not rendered cleanly: ${JSON.stringify(run.events)}`,

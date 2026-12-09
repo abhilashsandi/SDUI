@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "components": [
     "Button",
     "EmptyState",
@@ -11,5 +11,5 @@
     "Text",
     "TextField"
   ],
-  "hash": "cf81e283206b95a907ea2d462a5eb9816a654d3f6d247241c603bf1307bf08b1"
+  "hash": "cd2573f961a313c7b7d46fb1449d3c582b6d2c85cd8b99f6ebcb4a09b5095e62"
 }

@@ -5,8 +5,8 @@ import type { Logger } from 'pino';
 import { z } from 'zod';
 
 /**
- * What a client with an unknown or missing hash gets: the v1 catalog. Never add to this list,
- * as clients that old exist and cannot learn new components.
+ * What a client with an unknown or missing hash gets: the first catalog of schema version 2,
+ * json-render's format. Never add to this list, as clients that old cannot learn new components.
  */
 export const BASELINE = createCapsManifest(
   [
@@ -14,12 +14,13 @@ export const BASELINE = createCapsManifest(
     'EmptyState',
     'Image',
     'OfferCard',
+    'OfferCardV2',
     'SectionHeader',
     'Stack',
     'Text',
     'TextField',
   ],
-  1,
+  2,
 );
 
 /** The manifests of published client builds. */

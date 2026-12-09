@@ -7,6 +7,7 @@ const destinations = [
   { href: '/', title: 'Overview' },
   { href: '/offers', title: 'Offers' },
   { href: '/profile', title: 'Profile' },
+  { href: '/playground', title: 'Playground' },
 ];
 
 export function MemberHeader() {

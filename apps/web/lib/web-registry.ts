@@ -7,6 +7,8 @@ const sampleImages = new Map([
   ['https://cdn.example.com/gallery.png', '/media/coffee.jpg'],
 ]);
 
+export const sampleImageUrls = [...sampleImages.keys()];
+
 export const webRegistry: typeof registry = {
   ...registry,
   Image: (context) => registry.Image({

@@ -50,7 +50,7 @@
         <mxCell id="0"/>
         <mxCell id="1" parent="0"/>
         <mxCell id="request-flow-i13" value="par: content" style="html=1;rounded=0;fillColor=none;strokeColor=#777777;align=left;verticalAlign=top;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="0" y="910" width="2160" height="452" as="geometry"/></mxCell>
-        <mxCell id="request-flow-i24" value="alt: unsupported critical node, no fallback" style="html=1;rounded=0;fillColor=none;strokeColor=#777777;align=left;verticalAlign=top;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="0" y="1536" width="2160" height="306" as="geometry"/></mxCell>
+        <mxCell id="request-flow-i24" value="alt: client built for an older schema, or root unsupported" style="html=1;rounded=0;fillColor=none;strokeColor=#777777;align=left;verticalAlign=top;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="0" y="1536" width="2160" height="306" as="geometry"/></mxCell>
         <mxCell id="request-flow-i36" value="par: content" style="html=1;rounded=0;fillColor=none;strokeColor=#777777;align=left;verticalAlign=top;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="0" y="2178" width="2160" height="328" as="geometry"/></mxCell>
         <mxCell id="request-flow-i51" value="alt: valid answer before the deadline" style="html=1;rounded=0;fillColor=none;strokeColor=#777777;align=left;verticalAlign=top;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="24" y="2986" width="2112" height="284" as="geometry"/></mxCell>
         <mxCell id="request-flow-i49" value="opt: cache miss" style="html=1;rounded=0;fillColor=none;strokeColor=#777777;align=left;verticalAlign=top;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="12" y="2884" width="2136" height="400" as="geometry"/></mxCell>

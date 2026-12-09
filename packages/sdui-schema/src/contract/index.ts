@@ -5,9 +5,10 @@
  *   for (const { name, run } of rendererContractCases()) test(name, () => run(adapter));
  */
 import { COMPONENT_TYPES } from '../catalog.js';
-import { ACTION_TYPES, actionCases } from './action-cases.js';
+import { ACTION_NAMES } from '../actions.js';
+import { actionCases } from './action-cases.js';
 import type { ContractCase } from './adapter.js';
-import { fallbackCases } from './fallback-cases.js';
+import { robustnessCases } from './robustness-cases.js';
 import { typeCases } from './type-cases.js';
 
 export type * from './adapter.js';
@@ -16,13 +17,13 @@ export { ContractFailure } from './harness.js';
 export interface ContractOptions {
   /** Defaults to every catalog type. The suite's own tests override it. */
   componentTypes?: readonly string[];
-  /** Defaults to every action type. */
-  actionTypes?: readonly string[];
+  /** Defaults to every action name. */
+  actionNames?: readonly string[];
 }
 
 export function rendererContractCases({
   componentTypes = COMPONENT_TYPES,
-  actionTypes = ACTION_TYPES,
+  actionNames = ACTION_NAMES,
 }: ContractOptions = {}): ContractCase[] {
-  return [...typeCases(componentTypes), ...fallbackCases(), ...actionCases(actionTypes)];
+  return [...typeCases(componentTypes), ...robustnessCases(), ...actionCases(actionNames)];
 }
